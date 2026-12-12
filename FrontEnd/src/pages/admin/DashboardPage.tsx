@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { DemoBadge } from "@/components/ui/Badge";
 import { ErrorState, PageSkeleton } from "@/components/ui/State";
 import { useAsync } from "@/hooks/useAsync";
@@ -125,9 +124,7 @@ export function DashboardPage() {
                 key={pesanan.kode}
                 className="flex items-center justify-between gap-3 border-b border-border-soft py-3 last:border-b-0"
               >
-                <Link to={`/admin/pesanan`} className="text-[13px] font-semibold text-text hover:text-accent">
-                  {pesanan.kode}
-                </Link>
+                <span className="text-[13px] font-semibold text-text">{pesanan.kode}</span>
                 <span className="text-[12px] text-muted">
                   {rupiah(pesanan.total)} · {pesanan.status}
                 </span>

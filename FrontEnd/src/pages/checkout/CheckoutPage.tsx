@@ -104,12 +104,18 @@ export default function CheckoutPage() {
             </div>
 
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button variant="secondary" ukuran="sm">
+              <Link
+                to="/alamat"
+                className="flex h-9 items-center justify-center rounded-full border border-border px-4 text-[13px] font-semibold text-text transition-colors duration-[120ms] hover:border-accent/50 hover:bg-surface-2"
+              >
                 + Tambah alamat baru
-              </Button>
-              <Button variant="secondary" ukuran="sm">
+              </Link>
+              <Link
+                to="/alamat"
+                className="flex h-9 items-center justify-center rounded-full border border-border px-4 text-[13px] font-semibold text-text transition-colors duration-[120ms] hover:border-accent/50 hover:bg-surface-2"
+              >
                 Pilih alamat lain
-              </Button>
+              </Link>
             </div>
           </div>
 
