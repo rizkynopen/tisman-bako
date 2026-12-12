@@ -39,14 +39,19 @@ export interface ItemPaket {
   qty: number;
 }
 
-/** Paket bundling dengan rincian isi (tampil di beranda). */
+/** Paket bundling dengan rincian isi (beranda & admin). */
 export interface Paket {
   id: number;
   /** id produk paket di katalog — dipakai saat "+ Tambah". */
   produk_id: number;
   nama: string;
   deskripsi: string;
+  /** Jumlah harga satuan seluruh isi paket. */
+  harga_normal: number;
   harga_paket: number;
+  stok: number;
+  /** Tampil di bagian "Rekomendasi Paket" beranda. */
+  tampil_beranda: boolean;
   foto: string;
   item: ItemPaket[];
 }
@@ -160,4 +165,87 @@ export interface Alamat {
   kota: string;
   kode_pos: string;
   is_utama: boolean;
+}
+
+/* ---------------- Admin ---------------- */
+
+export interface KpiAdmin {
+  total_produk: number;
+  total_stok: number;
+  stok_menipis: number;
+  produk_habis: number;
+  total_pesanan: number;
+}
+
+export interface AktivitasStok {
+  tanggal: string;
+  produk: string;
+  jenis: "Masuk" | "Keluar non-penjualan" | "Penjualan";
+  keterangan: string;
+}
+
+export interface DashboardAdmin {
+  kpi: KpiAdmin;
+  penjualan: { hari: string; nilai: number }[];
+  stok_kategori: { nama: string; jumlah: number }[];
+  stok_kritis: { id: number; nama: string; status: StatusStok; stok: number }[];
+  pesanan_terbaru: { kode: string; total: number; status: StatusPesanan }[];
+  aktivitas: AktivitasStok[];
+}
+
+export interface BarangMasuk {
+  id: number;
+  tanggal: string;
+  produk: string;
+  jumlah: number;
+  pemasok: string;
+}
+
+export interface BarangKeluar {
+  id: number;
+  tanggal: string;
+  produk: string;
+  jumlah: number;
+  alasan: string;
+  administrator: string;
+}
+
+export type JenisMutasi = "Masuk" | "Penjualan" | "Keluar non-penjualan";
+
+export interface MutasiBaris {
+  id: number;
+  tanggal: string;
+  produk: string;
+  jenis: JenisMutasi;
+  masuk: number | null;
+  keluar: number | null;
+  keterangan: string;
+  sisa_stok: number;
+}
+
+export interface RingkasanLaporan {
+  masuk: number;
+  keluar: number;
+  jumlah_baris: number;
+}
+
+export interface LaporanMutasi {
+  ringkasan: RingkasanLaporan;
+  baris: MutasiBaris[];
+}
+
+export interface OmsetBulan {
+  bulan: string;
+  baris_penjualan: number;
+  unit_terjual: number;
+  omset: number;
+  perubahan: number | null;
+}
+
+export interface LaporanOmset {
+  total: number;
+  rata_rata: number;
+  tertinggi: { nilai: number; bulan: string };
+  terakhir: { nilai: number; bulan: string };
+  bulan: OmsetBulan[];
 }

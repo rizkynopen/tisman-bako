@@ -7,7 +7,11 @@
   <body style="margin: 0; background: #201913">
     <script>
       // Halaman bantu untuk pratinjau: isi sesi + keranjang lalu buka tujuan.
-      const sesi = {
+      // Contoh: /_seed.html?peran=admin&ke=/admin
+      const tanya = new URLSearchParams(location.search);
+      const peran = tanya.get("peran") || "pembeli";
+
+      const sesiPembeli = {
         user_id: 1,
         nama: "Budi Santoso",
         email: "budi@gmail.com",
@@ -15,6 +19,15 @@
         role: "pembeli",
         alamat_utama: "Jalan Merdeka No. 12, Pekanbaru 28111",
       };
+      const sesiAdmin = {
+        user_id: 2,
+        nama: "Administrator",
+        email: "admin@tismanbako.id",
+        no_hp: null,
+        role: "admin",
+        alamat_utama: null,
+      };
+
       const keranjang = [
         {
           kunci: "1-101",
@@ -39,10 +52,10 @@
           foto: "/img/kategori/papir.svg",
         },
       ];
-      localStorage.setItem("tisman-bako.sesi", JSON.stringify(sesi));
+
+      localStorage.setItem("tisman-bako.sesi", JSON.stringify(peran === "admin" ? sesiAdmin : sesiPembeli));
       localStorage.setItem("tisman-bako.keranjang", JSON.stringify(keranjang));
-      const tujuan = new URLSearchParams(location.search).get("ke") || "/keranjang";
-      location.replace(tujuan);
+      location.replace(tanya.get("ke") || "/keranjang");
     </script>
   </body>
 </html>

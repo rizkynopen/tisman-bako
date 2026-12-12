@@ -124,6 +124,14 @@
   }
 }
 
+/* Wadah halaman admin — lebih lebar (1292 px) seperti prototype */
+@utility container-admin {
+  margin-inline: auto;
+  width: 100%;
+  max-width: calc(1292px + 2rem);
+  padding-inline: 1rem;
+}
+
 /* Label kecil di atas judul */
 @utility eyebrow {
   font-size: 11px;

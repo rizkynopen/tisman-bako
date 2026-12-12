@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import { createBrowserRouter } from "react-router-dom";
 import { Layout } from "@/components/layout/Layout";
+import { AdminLayout } from "@/components/layout/AdminLayout";
 import { RequireGuest, RequireRole } from "@/components/RouteGuard";
 import { BerandaPage } from "@/pages/beranda/BerandaPage";
 import { KatalogPage } from "@/pages/katalog/KatalogPage";
@@ -16,9 +17,16 @@ import { AlamatPage } from "@/pages/akun/AlamatPage";
 import { NotFoundPage } from "@/pages/PlaceholderPage";
 
 /* Halaman berat dimuat lazy → tidak ikut bundle awal (NFR-06). */
-const AdminPage = lazy(() => import("@/pages/admin/AdminPage"));
+const DashboardPage = lazy(() =>
+  import("@/pages/admin/DashboardPage").then((m) => ({ default: m.DashboardPage })),
+);
 const CheckoutPage = lazy(() => import("@/pages/checkout/CheckoutPage"));
 const PembayaranPage = lazy(() => import("@/pages/checkout/PembayaranPage"));
+const InventarisPage = lazy(() => import("@/pages/admin/InventarisPage"));
+const PaketAdminPage = lazy(() => import("@/pages/admin/PaketPage"));
+const BarangKeluarPage = lazy(() => import("@/pages/admin/BarangKeluarPage"));
+const LaporanPage = lazy(() => import("@/pages/admin/LaporanPage"));
+const AdminProfilPage = lazy(() => import("@/pages/admin/AdminProfilPage"));
 
 export const router = createBrowserRouter([
   {
@@ -51,17 +59,26 @@ export const router = createBrowserRouter([
         ],
       },
 
+      { path: "*", element: <NotFoundPage /> },
+    ],
+  },
+
+  /* Admin punya shell sendiri: sidebar + header ringkas, tanpa footer toko. */
+  {
+    path: "/admin",
+    element: <RequireRole peran="admin" />,
+    children: [
       {
-        element: <RequireRole peran="admin" />,
+        element: <AdminLayout />,
         children: [
-          { path: "admin", element: <AdminPage /> },
-          { path: "admin/inventaris", element: <AdminPage /> },
-          { path: "admin/pesanan", element: <AdminPage /> },
-          { path: "admin/laporan", element: <AdminPage /> },
+          { index: true, element: <DashboardPage /> },
+          { path: "inventaris", element: <InventarisPage /> },
+          { path: "paket", element: <PaketAdminPage /> },
+          { path: "barang-keluar", element: <BarangKeluarPage /> },
+          { path: "laporan", element: <LaporanPage /> },
+          { path: "profil", element: <AdminProfilPage /> },
         ],
       },
-
-      { path: "*", element: <NotFoundPage /> },
     ],
   },
 ]);

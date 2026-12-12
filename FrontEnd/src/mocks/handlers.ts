@@ -1,13 +1,18 @@
-import { AKUN, ALAMAT, PAKET, PRODUK } from "@/mocks/seed";
+import { FOTO_KATEGORI } from "@/lib/konstanta";
+import { AKUN, ALAMAT, BARANG_KELUAR, BARANG_MASUK, MUTASI, OMSET, PAKET, PRODUK } from "@/mocks/seed";
 import type { Meta } from "@/types/api";
 import type {
   Alamat,
   BarisCheckout,
   Beranda,
+  DashboardAdmin,
   InstruksiPembayaran,
   Kategori,
   Keranjang,
   Kurir,
+  LaporanMutasi,
+  LaporanOmset,
+  Paket,
   Pesanan,
   Produk,
   RingkasanCheckout,
@@ -67,38 +72,8 @@ const pesananTersimpan: Pesanan[] = [
       },
     ],
   },
-  {
-    kode: "TRX-2026003",
-    status: "Menunggu Pembayaran",
-    kurir: "J&T Reguler",
-    ongkir: 10000,
-    subtotal: 102000,
-    total: 112000,
-    alamat: "Jalan Merdeka No. 12, Pekanbaru 28111",
-    dibuat_at: new Date().toISOString(),
-    batas_bayar_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-    nomor_resi: null,
-    item: [
-      {
-        nama: "Tembakau Racik Original",
-        ukuran: "50g",
-        varian: "50g · Original",
-        harga: 45000,
-        qty: 2,
-        foto: "/img/kategori/tembakau.svg",
-      },
-      {
-        nama: "Papir Reguler",
-        ukuran: "32 lembar",
-        varian: null,
-        harga: 12000,
-        qty: 1,
-        foto: "/img/kategori/papir.svg",
-      },
-    ],
-  },
 ];
-let nomorPesanan = 3;
+let nomorPesanan = 2;
 
 /** Ongkir zona (D9): zona A kode pos 28111, zona B kode pos lain. */
 function ongkirUntuk(kodePos: string, kurir: Kurir): number {
@@ -171,7 +146,7 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
       },
       kategori: hitungKategori(),
       pilihan: ambilProduk([1, 2, 3, 7, 11]),
-      paket: PAKET,
+      paket: PAKET.filter((p) => p.tampil_beranda),
       koleksi: ambilProduk([7, 11, 8, 9, 12]),
     };
     return sukses(data);
@@ -283,15 +258,280 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     return { status: 200, body: { ok: true, data: null, message: "Password berhasil diperbarui." } };
   }
 
+  /* ---------------- Admin ---------------- */
+  if (method === "GET" && jalur === "/admin/dashboard") {
+    const barang = PRODUK.filter((p) => p.kategori !== "Paket");
+    const data: DashboardAdmin = {
+      kpi: {
+        total_produk: barang.length,
+        total_stok: barang.reduce((n, p) => n + p.stok, 0),
+        stok_menipis: barang.filter((p) => p.status_stok === "menipis").length,
+        produk_habis: barang.filter((p) => p.status_stok === "habis").length,
+        total_pesanan: pesananTersimpan.length,
+      },
+      penjualan: [
+        { hari: "Sen", nilai: 32 },
+        { hari: "Sel", nilai: 55 },
+        { hari: "Rab", nilai: 42 },
+        { hari: "Kam", nilai: 75 },
+        { hari: "Jum", nilai: 46 },
+        { hari: "Sab", nilai: 78 },
+        { hari: "Min", nilai: 68 },
+      ],
+      stok_kategori: KATEGORI.filter((k) => k !== "Paket").map((nama) => ({
+        nama,
+        jumlah: barang.filter((p) => p.kategori === nama).reduce((n, p) => n + p.stok, 0),
+      })),
+      stok_kritis: barang
+        .filter((p) => p.stok <= 5)
+        .sort((a, b) => {
+          const bobot = (p: Produk) => (p.status_stok === "menipis" ? 0 : 1);
+          return bobot(a) - bobot(b) || a.id - b.id;
+        })
+        .slice(0, 5)
+        .map((p) => ({ id: p.id, nama: p.nama, status: p.status_stok, stok: p.stok })),
+      pesanan_terbaru: pesananTersimpan.slice(0, 3).map((p) => ({
+        kode: p.kode,
+        total: p.total,
+        status: p.status,
+      })),
+      aktivitas: [
+        { tanggal: "2026-11-14", produk: "Papir Slim", jenis: "Keluar non-penjualan", keterangan: "Sampel" },
+        { tanggal: "2026-11-12", produk: "Tembakau Racik Virginia", jenis: "Masuk", keterangan: "Restock dari Pemasok Contoh A" },
+        { tanggal: "2026-11-10", produk: "Tembakau Racik Original", jenis: "Penjualan", keterangan: "Pesanan TRX-2026001" },
+        { tanggal: "2026-11-08", produk: "Filter Karbon", jenis: "Keluar non-penjualan", keterangan: "Kemasan rusak" },
+        { tanggal: "2026-11-07", produk: "Tembakau Racik Menthol", jenis: "Penjualan", keterangan: "Pesanan demo" },
+      ],
+    };
+    return sukses(data);
+  }
+
+  if (method === "GET" && jalur === "/admin/produk") {
+    return sukses(PRODUK.filter((p) => p.kategori !== "Paket"));
+  }
+
+  if (method === "POST" && jalur === "/admin/produk") {
+    const nama = String(muatan.nama ?? "").trim();
+    const harga = Number(muatan.harga ?? 0);
+    if (!nama || harga <= 0) return gagal(422, "Nama produk dan harga wajib diisi.");
+
+    const stokBaru = Number(muatan.stok ?? 0);
+    const kategori = (muatan.kategori as Kategori) ?? "Tembakau";
+    const baru: Produk = {
+      id: Math.max(0, ...PRODUK.map((p) => p.id)) + 1,
+      nama,
+      kategori,
+      deskripsi: String(muatan.deskripsi ?? ""),
+      ukuran: String(muatan.ukuran ?? ""),
+      harga,
+      stok: stokBaru,
+      status_stok: stokBaru <= 0 ? "habis" : stokBaru <= 5 ? "menipis" : "tersedia",
+      foto: FOTO_KATEGORI[kategori],
+      varian: [],
+    };
+    PRODUK.push(baru);
+    return sukses(baru);
+  }
+
+  const adminProdukId = /^\/admin\/produk\/(\d+)$/.exec(jalur);
+  if (adminProdukId) {
+    const indeksProduk = PRODUK.findIndex((p) => p.id === Number(adminProdukId[1]));
+    if (indeksProduk < 0) return gagal(404, "Produk tidak ditemukan.");
+
+    if (method === "PATCH") {
+      const lama = PRODUK[indeksProduk];
+      const stokBaru = Number(muatan.stok ?? lama.stok);
+      const diperbarui: Produk = {
+        ...lama,
+        nama: String(muatan.nama ?? lama.nama).trim(),
+        kategori: (muatan.kategori as Kategori) ?? lama.kategori,
+        deskripsi: String(muatan.deskripsi ?? lama.deskripsi),
+        ukuran: String(muatan.ukuran ?? lama.ukuran),
+        harga: Number(muatan.harga ?? lama.harga),
+        stok: stokBaru,
+        status_stok: stokBaru <= 0 ? "habis" : stokBaru <= 5 ? "menipis" : "tersedia",
+      };
+      PRODUK[indeksProduk] = diperbarui;
+      return sukses(diperbarui);
+    }
+
+    if (method === "DELETE") {
+      PRODUK.splice(indeksProduk, 1);
+      return { status: 200, body: { ok: true, data: null, message: "Produk dihapus." } };
+    }
+  }
+
+  if (method === "POST" && jalur === "/admin/barang-masuk") {
+    const produk = PRODUK.find((p) => p.id === Number(muatan.produk_id));
+    const qty = Number(muatan.qty ?? 0);
+    const pemasok = String(muatan.pemasok ?? "").trim();
+    const tanggal = String(muatan.tanggal ?? "");
+
+    if (!produk || qty <= 0 || !pemasok || !tanggal) {
+      return gagal(422, "Jumlah kuantitas barang masuk harus lebih dari 0 dan data wajib diisi");
+    }
+
+    produk.stok += qty;
+    produk.status_stok = produk.stok <= 5 ? "menipis" : "tersedia";
+    BARANG_MASUK.unshift({
+      id: Math.max(0, ...BARANG_MASUK.map((b) => b.id)) + 1,
+      tanggal,
+      produk: produk.nama,
+      jumlah: qty,
+      pemasok,
+    });
+    return sukses(produk);
+  }
+
+  if (method === "POST" && jalur === "/admin/barang-keluar") {
+    const produk = PRODUK.find((p) => p.id === Number(muatan.produk_id));
+    const qty = Number(muatan.qty ?? 0);
+    const alasan = String(muatan.alasan ?? "").trim();
+    const tanggal = String(muatan.tanggal ?? "");
+
+    if (!produk || qty <= 0 || !alasan || qty > produk.stok || !tanggal) {
+      return gagal(422, "Jumlah pengeluaran melebihi stok yang tersedia atau alasan belum diisi");
+    }
+
+    produk.stok -= qty;
+    produk.status_stok = produk.stok <= 0 ? "habis" : produk.stok <= 5 ? "menipis" : "tersedia";
+    BARANG_KELUAR.unshift({
+      id: Math.max(0, ...BARANG_KELUAR.map((b) => b.id)) + 1,
+      tanggal,
+      produk: produk.nama,
+      jumlah: qty,
+      alasan,
+      administrator: "Administrator",
+    });
+    return sukses(produk);
+  }
+
+  if (method === "POST" && jalur === "/admin/paket") {
+    const nama = String(muatan.nama ?? "").trim();
+    const harga = Number(muatan.harga_paket ?? 0);
+    const item = (muatan.item ?? []) as { produk_id: number; qty: number }[];
+    if (!nama || harga <= 0 || item.length === 0) {
+      return gagal(422, "Nama paket, isi paket, dan harga paket wajib diisi.");
+    }
+
+    const rincian = item.flatMap((i) => {
+      const produk = PRODUK.find((p) => p.id === i.produk_id);
+      return produk ? [{ nama: produk.nama, qty: i.qty, harga: produk.harga }] : [];
+    });
+
+    const baru: Paket = {
+      id: Math.max(0, ...PAKET.map((p) => p.id)) + 1,
+      produk_id: 17,
+      nama,
+      deskripsi: String(muatan.deskripsi ?? ""),
+      harga_normal: rincian.reduce((n, r) => n + r.harga * r.qty, 0),
+      harga_paket: harga,
+      stok: 0,
+      tampil_beranda: muatan.tampil_beranda === true,
+      foto: FOTO_KATEGORI.Paket,
+      item: rincian.map((r) => ({ nama: r.nama, qty: r.qty })),
+    };
+    PAKET.push(baru);
+    return sukses(baru);
+  }
+
+  const adminPaketId = /^\/admin\/paket\/(\d+)$/.exec(jalur);
+  if (method === "PATCH" && adminPaketId) {
+    const indeksPaket = PAKET.findIndex((p) => p.id === Number(adminPaketId[1]));
+    if (indeksPaket < 0) return gagal(404, "Paket tidak ditemukan.");
+
+    const lama = PAKET[indeksPaket];
+    const item = (muatan.item ?? []) as { produk_id: number; qty: number }[];
+    const rincian = item.flatMap((i) => {
+      const produk = PRODUK.find((p) => p.id === i.produk_id);
+      return produk ? [{ nama: produk.nama, qty: i.qty, harga: produk.harga }] : [];
+    });
+
+    const diperbarui: Paket = {
+      ...lama,
+      nama: String(muatan.nama ?? lama.nama).trim(),
+      deskripsi: String(muatan.deskripsi ?? lama.deskripsi),
+      harga_paket: Number(muatan.harga_paket ?? lama.harga_paket),
+      harga_normal: rincian.length > 0 ? rincian.reduce((n, r) => n + r.harga * r.qty, 0) : lama.harga_normal,
+      tampil_beranda: muatan.tampil_beranda === true,
+      item: rincian.length > 0 ? rincian.map((r) => ({ nama: r.nama, qty: r.qty })) : lama.item,
+    };
+    PAKET[indeksPaket] = diperbarui;
+    return sukses(diperbarui);
+  }
+
+  if (method === "DELETE" && adminPaketId) {
+    const indeksPaket = PAKET.findIndex((p) => p.id === Number(adminPaketId[1]));
+    if (indeksPaket < 0) return gagal(404, "Paket tidak ditemukan.");
+    PAKET.splice(indeksPaket, 1);
+    return { status: 200, body: { ok: true, data: null, message: "Paket dihapus." } };
+  }
+
+  if (method === "GET" && jalur === "/admin/barang-masuk") {
+    return sukses(BARANG_MASUK);
+  }
+
+  if (method === "GET" && jalur === "/admin/paket") {
+    return sukses(PAKET);
+  }
+
+  if (method === "GET" && jalur === "/admin/barang-keluar") {
+    return sukses(BARANG_KELUAR);
+  }
+
+  if (method === "GET" && jalur === "/admin/laporan") {
+    const jenis = url.searchParams.get("jenis") ?? "mutasi";
+    const dari = url.searchParams.get("dari");
+    const sampai = url.searchParams.get("sampai");
+    const kategori = url.searchParams.get("kategori");
+
+    let baris = [...MUTASI];
+    if (jenis === "masuk") baris = baris.filter((b) => b.jenis === "Masuk");
+    if (jenis === "penjualan") baris = baris.filter((b) => b.jenis === "Penjualan");
+    if (jenis === "keluar") baris = baris.filter((b) => b.jenis === "Keluar non-penjualan");
+    if (dari) baris = baris.filter((b) => b.tanggal >= dari);
+    if (sampai) baris = baris.filter((b) => b.tanggal <= sampai);
+    if (kategori) {
+      baris = baris.filter(
+        (b) => PRODUK.find((p) => p.nama === b.produk)?.kategori === kategori,
+      );
+    }
+
+    const data: LaporanMutasi = {
+      ringkasan: {
+        masuk: baris.reduce((n, b) => n + (b.masuk ?? 0), 0),
+        keluar: baris.reduce((n, b) => n + (b.keluar ?? 0), 0),
+        jumlah_baris: baris.length,
+      },
+      baris,
+    };
+    return sukses(data);
+  }
+
+  if (method === "GET" && jalur === "/admin/laporan/omset") {
+    const total = OMSET.reduce((n, b) => n + b.omset, 0);
+    const tertinggi = OMSET.reduce((a, b) => (b.omset > a.omset ? b : a), OMSET[0]);
+    const terakhir = OMSET[OMSET.length - 1];
+    const data: LaporanOmset = {
+      total,
+      rata_rata: Math.round(total / OMSET.length),
+      tertinggi: { nilai: tertinggi.omset, bulan: tertinggi.bulan },
+      terakhir: { nilai: terakhir.omset, bulan: terakhir.bulan },
+      bulan: OMSET,
+    };
+    return sukses(data);
+  }
+
   /* ---------------- Profil & alamat ---------------- */
   if (method === "PATCH" && jalur === "/profil") {
     const nama = String(muatan.nama ?? "").trim();
     const noHp = String(muatan.no_hp ?? "").trim();
-    if (!nama || !noHp) return gagal(422, "Nama dan nomor HP wajib diisi.");
-    if (!POLA_HP.test(noHp)) return gagal(422, "Nomor HP tidak valid");
-    const pengguna = akun[0];
+    if (!nama) return gagal(422, "Nama wajib diisi.");
+    if (noHp && !POLA_HP.test(noHp)) return gagal(422, "Nomor HP tidak valid");
+    const emailAktif = String(muatan.email ?? akun[0].email).toLowerCase();
+    const pengguna = akun.find((a) => a.email.toLowerCase() === emailAktif) ?? akun[0];
     pengguna.nama = nama;
-    pengguna.no_hp = noHp;
+    if (noHp) pengguna.no_hp = noHp;
     return sukses(tanpaPassword(pengguna));
   }
 

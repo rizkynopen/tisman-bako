@@ -43,7 +43,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={judul}
-        className="relative w-full max-w-[500px] rounded-2xl border border-border bg-surface p-6 shadow-card"
+        className="relative w-full max-w-[518px] rounded-2xl border border-border bg-surface p-6 shadow-card"
       >
         <h2 className="font-display text-[15px] font-bold text-text">{judul}</h2>
         <div className="mt-2 text-[14px] leading-relaxed text-muted">{children}</div>
