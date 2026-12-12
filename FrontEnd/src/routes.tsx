@@ -46,6 +46,8 @@ export const router = createBrowserRouter([
           { path: "daftar", element: <DaftarPage /> },
           { path: "lupa", element: <LupaPage /> },
           { path: "lupa/:langkah", element: <LupaPage /> },
+          /* Alias usulan Figma §6 */
+          { path: "lupa-password", element: <Navigate to="/lupa" replace /> },
         ],
       },
 
