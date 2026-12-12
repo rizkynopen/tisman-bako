@@ -54,7 +54,7 @@ export function ProductCard({ produk, className }: { produk: Produk; className?:
           </Link>
           <Button
             ukuran="sm"
-            onClick={() => tambahKeKeranjang(produk.nama)}
+            onClick={() => tambahKeKeranjang(produk)}
             disabled={habis}
             aria-disabled={habis}
             aria-label={habis ? `${produk.nama} stok habis` : `Tambahkan ${produk.nama} ke keranjang`}

@@ -1,6 +1,18 @@
 import { AKUN, PAKET, PRODUK } from "@/mocks/seed";
 import type { Meta } from "@/types/api";
-import type { Beranda, Kategori, Keranjang, Produk, Role, User } from "@/types/models";
+import type {
+  BarisCheckout,
+  Beranda,
+  InstruksiPembayaran,
+  Kategori,
+  Keranjang,
+  Kurir,
+  Pesanan,
+  Produk,
+  RingkasanCheckout,
+  Role,
+  User,
+} from "@/types/models";
 import { KATEGORI } from "@/types/models";
 
 /** Latensi buatan supaya skeleton & loading state benar-benar terlihat. */
@@ -27,11 +39,69 @@ const akun: typeof AKUN = [...AKUN];
 /** Email yang terakhir minta OTP — untuk memeriksa "password baru ≠ password lama". */
 let emailOtpTerakhir: string | null = null;
 
+/** Pesanan demo + pesanan yang dibuat selama sesi mock berjalan. */
+const pesananTersimpan: Pesanan[] = [
+  {
+    kode: "TRX-2026003",
+    status: "Menunggu Pembayaran",
+    kurir: "J&T Reguler",
+    ongkir: 10000,
+    subtotal: 102000,
+    total: 112000,
+    alamat: "Jalan Merdeka No. 12, Pekanbaru 28111",
+    dibuat_at: new Date().toISOString(),
+    batas_bayar_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    nomor_resi: null,
+    item: [
+      {
+        nama: "Tembakau Racik Original",
+        ukuran: "50g",
+        varian: "50g · Original",
+        harga: 45000,
+        qty: 2,
+        foto: "/img/kategori/tembakau.svg",
+      },
+      {
+        nama: "Papir Reguler",
+        ukuran: "32 lembar",
+        varian: null,
+        harga: 12000,
+        qty: 1,
+        foto: "/img/kategori/papir.svg",
+      },
+    ],
+  },
+];
+let nomorPesanan = 3;
+
+/** Ongkir zona (D9): zona A kode pos 28111, zona B kode pos lain. */
+function ongkirUntuk(kodePos: string, kurir: Kurir): number {
+  const zonaA = kodePos.trim() === "28111";
+  if (kurir === "J&T Reguler") return zonaA ? 10000 : 12000;
+  return zonaA ? 12000 : 14000;
+}
+
+function rupiahDari(nilai: number): number {
+  return Math.round(nilai);
+}
+
+/** Hitung subtotal dari daftar baris keranjang memakai harga produk/varian. */
+function hitungSubtotal(baris: BarisCheckout[]): number {
+  return baris.reduce((total, b) => {
+    const produk = PRODUK.find((p) => p.id === b.produk_id);
+    if (!produk) return total;
+    const varian = b.varian_id ? produk.varian.find((v) => v.id === b.varian_id) : null;
+    const harga = varian?.harga ?? produk.harga;
+    return total + harga * b.qty;
+  }, 0);
+}
+
 function tanpaPassword(pengguna: (typeof AKUN)[number]): User {
   return {
     user_id: pengguna.user_id,
     nama: pengguna.nama,
     email: pengguna.email,
+    no_hp: pengguna.no_hp ?? null,
     role: pengguna.role,
     alamat_utama: pengguna.alamat_utama,
   };
@@ -185,6 +255,107 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     }
     if (pengguna) pengguna.password = passwordBaru;
     return { status: 200, body: { ok: true, data: null, message: "Password berhasil diperbarui." } };
+  }
+
+  /* ---------------- Checkout & pembayaran ---------------- */
+  if (method === "POST" && jalur === "/checkout/ringkasan") {
+    const baris = (muatan.items ?? []) as BarisCheckout[];
+    const kurir = String(muatan.kurir ?? "J&T Reguler") as Kurir;
+    const kodePos = String(muatan.kode_pos ?? "28111");
+    const subtotal = hitungSubtotal(baris);
+    const ongkir = ongkirUntuk(kodePos, kurir);
+    const data: RingkasanCheckout = { subtotal, ongkir, total: subtotal + ongkir };
+    return sukses(data);
+  }
+
+  if (method === "POST" && jalur === "/checkout/pesanan") {
+    const baris = (muatan.items ?? []) as BarisCheckout[];
+    const kurir = String(muatan.kurir ?? "J&T Reguler") as Kurir;
+    const kodePos = String(muatan.kode_pos ?? "28111");
+    const alamat = String(muatan.alamat ?? "").trim();
+
+    // Urutan validasi §3.5
+    if (muatan.setuju_tnc !== true) {
+      return gagal(422, "Centang syarat & ketentuan untuk melanjutkan.");
+    }
+    if (!alamat) return gagal(422, "Alamat pengiriman belum lengkap.");
+
+    for (const b of baris) {
+      const produk = PRODUK.find((p) => p.id === b.produk_id);
+      const varian = b.varian_id ? produk?.varian.find((v) => v.id === b.varian_id) : null;
+      const stok = varian?.stok ?? produk?.stok ?? 0;
+      if (!produk || stok < b.qty) {
+        return gagal(409, `Stok ${produk?.nama ?? "produk"} tidak mencukupi (tersisa ${stok}).`);
+      }
+    }
+
+    const subtotal = hitungSubtotal(baris);
+    const ongkir = ongkirUntuk(kodePos, kurir);
+    const sekarang = new Date();
+    nomorPesanan += 1;
+    const kode = `TRX-${sekarang.getFullYear()}${String(nomorPesanan).padStart(3, "0")}`;
+
+    const pesanan: Pesanan = {
+      kode,
+      status: "Menunggu Pembayaran",
+      kurir,
+      ongkir,
+      subtotal,
+      total: rupiahDari(subtotal + ongkir),
+      alamat,
+      dibuat_at: sekarang.toISOString(),
+      batas_bayar_at: new Date(sekarang.getTime() + 15 * 60 * 1000).toISOString(),
+      nomor_resi: null,
+      item: baris.flatMap((b) => {
+        const produk = PRODUK.find((p) => p.id === b.produk_id);
+        if (!produk) return [];
+        const varian = b.varian_id ? produk.varian.find((v) => v.id === b.varian_id) : null;
+        return [
+          {
+            nama: produk.nama,
+            ukuran: produk.ukuran,
+            varian: varian ? `${varian.berat} · ${varian.rasa}` : null,
+            harga: varian?.harga ?? produk.harga,
+            qty: b.qty,
+            foto: produk.foto,
+          },
+        ];
+      }),
+    };
+
+    pesananTersimpan.push(pesanan);
+    return sukses({ kode: pesanan.kode, total: pesanan.total, batas_bayar_at: pesanan.batas_bayar_at });
+  }
+
+  const pembayaran = /^\/pembayaran\/([A-Z0-9-]+)$/.exec(jalur);
+  if (method === "GET" && pembayaran) {
+    const pesanan = pesananTersimpan.find((p) => p.kode === pembayaran[1]);
+    if (!pesanan) return gagal(404, "Pesanan tidak ditemukan.");
+    const data: InstruksiPembayaran = {
+      kode: pesanan.kode,
+      total: pesanan.total,
+      batas_bayar_at: pesanan.batas_bayar_at,
+      status: pesanan.status,
+    };
+    return sukses(data);
+  }
+
+  const simulasi = /^\/pembayaran\/([A-Z0-9-]+)\/simulasi-lunas$/.exec(jalur);
+  if (method === "POST" && simulasi) {
+    const pesanan = pesananTersimpan.find((p) => p.kode === simulasi[1]);
+    if (!pesanan) return gagal(404, "Pesanan tidak ditemukan.");
+    pesanan.status = "Diproses";
+    return { status: 200, body: { ok: true, data: null, message: "Pembayaran diterima." } };
+  }
+
+  if (method === "GET" && jalur === "/pesanan") {
+    return sukses(pesananTersimpan);
+  }
+
+  const detailPesanan = /^\/pesanan\/([A-Z0-9-]+)$/.exec(jalur);
+  if (method === "GET" && detailPesanan) {
+    const pesanan = pesananTersimpan.find((p) => p.kode === detailPesanan[1]);
+    return pesanan ? sukses(pesanan) : gagal(404, "Pesanan tidak ditemukan.");
   }
 
   /* ---------------- Keranjang (badge header) ---------------- */

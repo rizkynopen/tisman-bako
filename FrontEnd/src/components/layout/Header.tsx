@@ -27,9 +27,6 @@ function tautanPeran(peran: "pembeli" | "admin" | null): ItemNav[] {
     { to: "/", label: "Beranda", akhir: true },
     { to: "/katalog", label: "Katalog" },
   ];
-  if (peran === "pembeli") {
-    dasar.push({ to: "/pesanan", label: "Pesanan Saya" }, { to: "/profil", label: "Profil" });
-  }
   return dasar;
 }
 
@@ -48,6 +45,9 @@ export function Header() {
 
   const navigasi = tautanPeran(user?.role ?? null);
   const tampilkanCari = lokasi.pathname === "/";
+  const namaDepan = user?.nama.split(" ")[0] ?? "";
+  const inisial = namaDepan.slice(0, 1).toUpperCase();
+  const alamatPendek = (user?.alamat_utama ?? "Alamat belum diisi").split(",")[0] ?? "";
 
   const kelasNav = ({ isActive }: { isActive: boolean }) =>
     cn(
@@ -69,8 +69,8 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border-soft bg-bg/95 backdrop-blur">
-      <div className="container-page flex h-16 items-center gap-6">
+    <header className="sticky top-0 z-40 border-b border-border-soft bg-bg-deep">
+      <div className="container-page flex h-[72px] items-center gap-7">
         <Logo />
 
         <nav aria-label="Navigasi utama" className="hidden items-center gap-5 md:flex">
@@ -97,34 +97,56 @@ export function Header() {
           </form>
         ) : null}
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2.5">
           {user?.role === "pembeli" ? (
-            <Link
-              to="/keranjang"
-              aria-label={`Keranjang belanja, ${jumlah} item`}
-              className="relative flex size-9 items-center justify-center rounded-full border border-border text-text transition-colors duration-[120ms] hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6">
-                <path d="M4 5h2l2.4 9.6A2 2 0 0 0 10.3 16h7.4a2 2 0 0 0 2-1.6L21 8H7" strokeLinecap="round" strokeLinejoin="round" />
-                <circle cx="10.5" cy="19.5" r="1.3" />
-                <circle cx="18" cy="19.5" r="1.3" />
-              </svg>
-              {jumlah > 0 ? (
-                <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-accent text-[9px] font-bold text-bg">
-                  {jumlah}
+            <>
+              <span className="hidden h-10 items-center gap-2 rounded-full border border-border pl-3 pr-4 lg:flex">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
+                <span className="text-[12px] text-muted">Kirim ke</span>
+                <span className="max-w-[150px] truncate text-[12px] font-semibold text-text">
+                  {alamatPendek}
                 </span>
-              ) : null}
-            </Link>
+              </span>
+              <Link
+                to="/profil"
+                className="hidden items-center gap-2 rounded-full pr-1 lg:flex"
+                aria-label="Buka profil"
+              >
+                <span className="grid size-8 place-items-center rounded-full bg-accent text-[12px] font-bold text-bg">
+                  {inisial}
+                </span>
+                <span className="text-[13px] text-muted">
+                  Halo, <span className="text-text">{namaDepan}</span>
+                </span>
+              </Link>
+            </>
           ) : null}
 
           {user ? (
-            <div className="hidden items-center gap-2 sm:flex">
-              <span className="text-[13px] text-muted">
-                Hai, <span className="font-semibold text-text">{user.nama}</span>
-              </span>
-              <Button variant="secondary" ukuran="sm" onClick={onKeluar}>
-                Keluar
-              </Button>
+            <div className="flex items-center gap-2">
+              {user.role === "pembeli" ? (
+                <Link
+                  to="/keranjang"
+                  aria-label={`Keranjang belanja, ${jumlah} item`}
+                  className="flex h-10 items-center gap-2 rounded-full border border-border px-4 text-text transition-colors duration-[120ms] hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6">
+                    <path d="M4 5h2l2.4 9.6A2 2 0 0 0 10.3 16h7.4a2 2 0 0 0 2-1.6L21 8H7" strokeLinecap="round" strokeLinejoin="round" />
+                    <circle cx="10.5" cy="19.5" r="1.3" />
+                    <circle cx="18" cy="19.5" r="1.3" />
+                  </svg>
+                  <span className="text-[13px] font-semibold tabular-nums">{jumlah}</span>
+                </Link>
+              ) : (
+                <span className="hidden items-center gap-2 lg:flex">
+                  <span className="grid size-8 place-items-center rounded-full bg-accent text-[12px] font-bold text-bg">
+                    {inisial}
+                  </span>
+                  <span className="text-[13px] text-muted">
+                    Halo, <span className="text-text">{namaDepan}</span>
+                  </span>
+                </span>
+              )}
             </div>
           ) : (
             <div className="hidden items-center gap-2 sm:flex">

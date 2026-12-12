@@ -1,33 +1,235 @@
-import { LinkButton } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { useState } from "react";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import { ProductImage } from "@/components/product/ProductImage";
+import { Button } from "@/components/ui/Button";
+import { Steps } from "@/components/ui/Steps";
+import { useToast } from "@/components/ui/Toast";
+import { useAuth } from "@/context/AuthContext";
+import { useCart } from "@/context/CartContext";
+import { api } from "@/lib/api";
+import { rupiah } from "@/lib/format";
+import type { BarisCheckout, Kurir } from "@/types/models";
+import { cn } from "@/lib/cn";
 
-/** Placeholder checkout — dimuat lazy (NFR-06: admin & checkout lewat React.lazy). */
+const PILIHAN_KURIR: { nama: Kurir; estimasi: string }[] = [
+  { nama: "J&T Reguler", estimasi: "Estimasi 3-5 hari" },
+  { nama: "JNE Reguler", estimasi: "Estimasi 3-4 hari" },
+];
+
+/** Ongkir zona A (kode pos 28111) — dipakai sampai backend menyediakan hitungan. */
+function ongkirLokal(kurir: Kurir): number {
+  return kurir === "J&T Reguler" ? 10000 : 12000;
+}
+
 export default function CheckoutPage() {
+  const { user } = useAuth();
+  const { item, kosongkan } = useCart();
+  const navigate = useNavigate();
+  const { tampilkan } = useToast();
+
+  const [kurir, setKurir] = useState<Kurir>("J&T Reguler");
+  const [setuju, setSetuju] = useState(false);
+  const [mengirim, setMengirim] = useState(false);
+
+  if (item.length === 0) return <Navigate to="/keranjang" replace />;
+
+  const subtotal = item.reduce((n, i) => n + i.harga * i.qty, 0);
+  const ongkir = ongkirLokal(kurir);
+  const total = subtotal + ongkir;
+  const alamat = user?.alamat_utama ?? "";
+
+  const buatPesanan = async () => {
+    if (!setuju) return;
+    setMengirim(true);
+    try {
+      const baris: BarisCheckout[] = item.map((i) => ({
+        produk_id: i.produk_id,
+        varian_id: null,
+        qty: i.qty,
+      }));
+      const { data } = await api.post<{ kode: string; total: number }>("/checkout/pesanan", {
+        items: baris,
+        kurir,
+        alamat,
+        kode_pos: "28111",
+        setuju_tnc: setuju,
+      });
+      kosongkan();
+      navigate(`/bayar/${data.kode}`, { replace: true });
+    } catch (error: unknown) {
+      tampilkan(error instanceof Error ? error.message : "Gagal membuat pesanan.", "galat");
+    } finally {
+      setMengirim(false);
+    }
+  };
+
   return (
-    <section className="container-page py-12">
-      <div className="flex flex-col gap-3">
-        <p className="eyebrow text-accent">Checkout</p>
-        <h1 className="font-display text-4xl font-extrabold tracking-tight">Checkout &amp; pembayaran QRIS</h1>
-        <p className="max-w-2xl text-muted">
-          Halaman ini dikerjakan pada Fase 4. Yang akan ada di sini: alamat pengiriman, pilihan kurir, ringkasan biaya
-          dari backend, centang syarat &amp; ketentuan, lalu instruksi QRIS dengan hitung mundur 15 menit.
-        </p>
+    <section className="container-page py-6">
+      <Link
+        to="/keranjang"
+        className="inline-flex items-center gap-1.5 text-[13px] text-muted transition-colors duration-[120ms] hover:text-accent"
+      >
+        <span aria-hidden="true">‹</span> Kembali
+      </Link>
+
+      <div className="mt-5">
+        <Steps aktif={1} />
       </div>
 
-      <Card className="mt-8 flex flex-col gap-4">
-        <h2 className="font-display text-lg font-bold">Yang sudah diputuskan</h2>
-        <ul className="flex flex-col gap-2 text-sm text-muted">
-          <li>• Ongkir memakai tabel zona (D9): zona A kode pos 28111, zona B kode pos lain.</li>
-          <li>• Nominal QRIS dihitung backend, bukan frontend.</li>
-          <li>• Harga, ongkir, dan total tidak pernah dihitung di browser.</li>
-        </ul>
-      </Card>
+      <div className="mt-6 grid gap-9 lg:grid-cols-[7fr_5fr] lg:items-start">
+        <div className="flex flex-col gap-5">
+          {/* Alamat */}
+          <div className="rounded-2xl border border-border bg-surface p-5">
+            <h2 className="font-display text-[17px] font-bold">Alamat pengiriman</h2>
 
-      <div className="mt-8 flex flex-wrap gap-3">
-        <LinkButton to="/katalog">Lanjut Belanja</LinkButton>
-        <LinkButton to="/keranjang" variant="secondary">
-          Kembali ke Keranjang
-        </LinkButton>
+            <div className="mt-4 rounded-xl border border-accent/50 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2">
+                    <span className="font-display text-[14px] font-bold text-text">{user?.nama}</span>
+                    <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold text-accent">
+                      Alamat Utama
+                    </span>
+                  </p>
+                  <p className="mt-1 text-[13px] text-muted">{user?.no_hp}</p>
+                  <p className="mt-0.5 text-[13px] text-muted">{alamat || "Alamat belum diisi."}</p>
+                </div>
+                <Link
+                  to="/profil"
+                  className="shrink-0 text-[13px] font-medium text-accent hover:text-accent-soft"
+                >
+                  Ubah
+                </Link>
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button variant="secondary" ukuran="sm">
+                + Tambah alamat baru
+              </Button>
+              <Button variant="secondary" ukuran="sm">
+                Pilih alamat lain
+              </Button>
+            </div>
+          </div>
+
+          {/* Pengiriman */}
+          <div className="rounded-2xl border border-border bg-surface p-5">
+            <h2 className="font-display text-[17px] font-bold">Metode pengiriman</h2>
+
+            <div className="mt-4 flex flex-col gap-2.5">
+              {PILIHAN_KURIR.map(({ nama, estimasi }) => {
+                const aktif = kurir === nama;
+                return (
+                  <label
+                    key={nama}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition-colors duration-[120ms]",
+                      aktif ? "border-accent/60 bg-accent/[0.04]" : "border-border hover:border-accent/30",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="kurir"
+                      value={nama}
+                      checked={aktif}
+                      onChange={() => setKurir(nama)}
+                      className="size-4 accent-accent"
+                    />
+                    <span className="flex-1">
+                      <span className="block text-[13px] font-semibold text-text">{nama}</span>
+                      <span className="block text-[11px] text-muted">{estimasi}</span>
+                    </span>
+                    <span className="text-[13px] font-semibold text-text">
+                      {rupiah(ongkirLokal(nama))}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+
+            <p className="mt-3 text-[11px] leading-relaxed text-muted">
+              Ongkos kirim dihitung dari alamat. API ekspedisi belum terhubung, angka ini contoh.
+            </p>
+          </div>
+
+          {/* Pembayaran */}
+          <div className="rounded-2xl border border-border bg-surface p-5">
+            <h2 className="font-display text-[17px] font-bold">Pembayaran</h2>
+            <div className="mt-4 flex items-center gap-3 rounded-xl border border-accent/60 bg-accent/[0.04] px-4 py-3">
+              <input type="radio" name="bayar" checked readOnly className="size-4 accent-accent" />
+              <span>
+                <span className="block text-[13px] font-semibold text-text">QRIS</span>
+                <span className="block text-[11px] text-muted">
+                  Instruksi pembayaran muncul setelah pesanan dibuat
+                </span>
+              </span>
+            </div>
+          </div>
+
+          <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-text">
+            <input
+              type="checkbox"
+              checked={setuju}
+              onChange={(e) => setSetuju(e.target.checked)}
+              className="size-4 rounded-sm accent-accent"
+            />
+            Saya setuju dengan syarat &amp; ketentuan
+          </label>
+        </div>
+
+        {/* Ringkasan */}
+        <aside className="rounded-2xl border border-border bg-surface p-5">
+          <h2 className="font-display text-[17px] font-bold">Ringkasan pesanan</h2>
+
+          <div className="mt-4 flex flex-col gap-3">
+            {item.map((i) => (
+              <div key={i.kunci} className="flex items-center gap-3">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-surface-2 p-1">
+                  <ProductImage src={i.foto} alt="" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[12px] font-medium text-text">
+                    {i.nama}
+                    {i.varian ? ` · ${i.varian}` : ""}
+                  </p>
+                  <p className="text-[11px] text-muted">Jumlah: {i.qty}</p>
+                </div>
+                <span className="text-[12px] font-semibold text-text">{rupiah(i.harga * i.qty)}</span>
+              </div>
+            ))}
+          </div>
+
+          <dl className="mt-4 flex flex-col gap-2 border-t border-border-soft pt-4 text-[13px]">
+            <div className="flex items-center justify-between">
+              <dt className="text-muted">Subtotal</dt>
+              <dd className="text-text">{rupiah(subtotal)}</dd>
+            </div>
+            <div className="flex items-center justify-between">
+              <dt className="text-muted">Ongkos kirim</dt>
+              <dd className="text-text">{rupiah(ongkir)}</dd>
+            </div>
+            <div className="mt-1 flex items-center justify-between">
+              <dt className="font-display text-[15px] font-bold text-text">Total tagihan</dt>
+              <dd className="font-display text-[17px] font-extrabold text-accent">{rupiah(total)}</dd>
+            </div>
+          </dl>
+
+          <Button
+            className="mt-4 w-full"
+            disabled={!setuju || mengirim}
+            onClick={buatPesanan}
+            aria-describedby={!setuju ? "alasan-tnc" : undefined}
+          >
+            {mengirim ? "Membuat pesanan…" : "Buat pesanan"}
+          </Button>
+
+          {!setuju ? (
+            <p id="alasan-tnc" className="mt-2 text-center text-[11px] text-muted">
+              Centang syarat &amp; ketentuan untuk melanjutkan.
+            </p>
+          ) : null}
+        </aside>
       </div>
     </section>
   );

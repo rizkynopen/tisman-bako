@@ -8,11 +8,13 @@ import { ProdukDetailPage } from "@/pages/produk/ProdukDetailPage";
 import { MasukPage } from "@/pages/auth/MasukPage";
 import { DaftarPage } from "@/pages/auth/DaftarPage";
 import { LupaPage } from "@/pages/auth/LupaPage";
+import { KeranjangPage } from "@/pages/keranjang/KeranjangPage";
 import { NotFoundPage, PlaceholderPage } from "@/pages/PlaceholderPage";
 
 /* Halaman berat dimuat lazy → tidak ikut bundle awal (NFR-06). */
 const AdminPage = lazy(() => import("@/pages/admin/AdminPage"));
 const CheckoutPage = lazy(() => import("@/pages/checkout/CheckoutPage"));
+const PembayaranPage = lazy(() => import("@/pages/checkout/PembayaranPage"));
 
 export const router = createBrowserRouter([
   {
@@ -35,18 +37,9 @@ export const router = createBrowserRouter([
       {
         element: <RequireRole peran="pembeli" />,
         children: [
-          {
-            path: "keranjang",
-            element: (
-              <PlaceholderPage
-                judul="Keranjang belanja"
-                ringkas="Daftar produk yang akan Anda beli, dengan stepper jumlah dan subtotal dari server."
-                catatan="Dikerjakan pada Fase 3: CRUD keranjang, batas qty = stok, badge header dari server."
-              />
-            ),
-          },
+          { path: "keranjang", element: <KeranjangPage /> },
           { path: "checkout", element: <CheckoutPage /> },
-          { path: "bayar/:kode", element: <CheckoutPage /> },
+          { path: "bayar/:kode", element: <PembayaranPage /> },
           {
             path: "pesanan",
             element: (

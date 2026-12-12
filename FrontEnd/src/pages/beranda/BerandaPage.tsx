@@ -11,7 +11,7 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useTambahKeranjang } from "@/hooks/useTambahKeranjang";
 import { api } from "@/lib/api";
 import { rupiah } from "@/lib/format";
-import type { Beranda, Paket } from "@/types/models";
+import type { Beranda, Paket, Produk } from "@/types/models";
 
 function JudulBagian({
   judul,
@@ -43,6 +43,20 @@ function JudulBagian({
 function KartuPaket({ paket }: { paket: Paket }) {
   const tambahKeKeranjang = useTambahKeranjang();
 
+  /** Paket ikut masuk keranjang sebagai produk paket di katalog. */
+  const sebagaiProduk: Produk = {
+    id: paket.produk_id,
+    nama: paket.nama,
+    kategori: "Paket",
+    deskripsi: paket.deskripsi,
+    ukuran: "1 set",
+    harga: paket.harga_paket,
+    stok: 99,
+    status_stok: "tersedia",
+    foto: paket.foto,
+    varian: [],
+  };
+
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-surface">
       <div className="relative flex h-[150px] items-center justify-center bg-surface-2 p-5">
@@ -73,7 +87,7 @@ function KartuPaket({ paket }: { paket: Paket }) {
           >
             Lihat Detail
           </Link>
-          <Button ukuran="sm" className="flex-1 px-2" onClick={() => tambahKeKeranjang(paket.nama)}>
+          <Button ukuran="sm" className="flex-1 px-2" onClick={() => tambahKeKeranjang(sebagaiProduk)}>
             + Tambah
           </Button>
         </div>

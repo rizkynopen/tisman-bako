@@ -137,6 +137,7 @@ export const PRODUK: Produk[] = [
 export const PAKET: Paket[] = [
   {
     id: 1,
+    produk_id: 17,
     nama: "Paket Bundling Hemat",
     deskripsi: "Kombinasi paling sering dibeli.",
     harga_paket: 65000,
@@ -149,6 +150,7 @@ export const PAKET: Paket[] = [
   },
   {
     id: 2,
+    produk_id: 22,
     nama: "Paket Pemula",
     deskripsi: "Untuk yang baru mulai meracik.",
     harga_paket: 62000,
@@ -161,6 +163,7 @@ export const PAKET: Paket[] = [
   },
   {
     id: 3,
+    produk_id: 19,
     nama: "Paket Racik Lengkap",
     deskripsi: "Stok satu bulan untuk peracik rutin.",
     harga_paket: 98000,
@@ -181,6 +184,7 @@ export interface AkunMock {
   password: string;
   role: Role;
   alamat_utama: string | null;
+  no_hp?: string;
 }
 
 /** Akun demo — skenario (budi) + D14 (admin). */
@@ -191,7 +195,8 @@ export const AKUN: AkunMock[] = [
     email: "budi@gmail.com",
     password: "Pembeli123",
     role: "pembeli",
-    alamat_utama: "Jalan Merdeka No. 12, Pekanbaru, 28111",
+    alamat_utama: "Jalan Merdeka No. 12, Pekanbaru 28111",
+    no_hp: "081234567890",
   },
   {
     user_id: 2,

@@ -42,6 +42,8 @@ export interface ItemPaket {
 /** Paket bundling dengan rincian isi (tampil di beranda). */
 export interface Paket {
   id: number;
+  /** id produk paket di katalog — dipakai saat "+ Tambah". */
+  produk_id: number;
   nama: string;
   deskripsi: string;
   harga_paket: number;
@@ -74,6 +76,7 @@ export interface User {
   user_id: number;
   nama: string;
   email: string;
+  no_hp: string | null;
   role: Role;
   alamat_utama: string | null;
 }
@@ -92,4 +95,57 @@ export interface Keranjang {
   item: ItemKeranjang[];
   subtotal: number;
   total_item: number;
+}
+
+/* ---------------- Checkout & pesanan ---------------- */
+
+export type Kurir = "J&T Reguler" | "JNE Reguler";
+
+export type StatusPesanan =
+  | "Menunggu Pembayaran"
+  | "Diproses"
+  | "Dalam Pengiriman"
+  | "Selesai"
+  | "Dibatalkan";
+
+export interface BarisCheckout {
+  produk_id: number;
+  varian_id: number | null;
+  qty: number;
+}
+
+export interface RingkasanCheckout {
+  subtotal: number;
+  ongkir: number;
+  total: number;
+}
+
+export interface ItemPesanan {
+  nama: string;
+  ukuran: string;
+  varian: string | null;
+  harga: number;
+  qty: number;
+  foto: string;
+}
+
+export interface Pesanan {
+  kode: string;
+  status: StatusPesanan;
+  kurir: Kurir;
+  ongkir: number;
+  subtotal: number;
+  total: number;
+  alamat: string;
+  dibuat_at: string;
+  batas_bayar_at: string;
+  nomor_resi: string | null;
+  item: ItemPesanan[];
+}
+
+export interface InstruksiPembayaran {
+  kode: string;
+  total: number;
+  batas_bayar_at: string;
+  status: StatusPesanan;
 }

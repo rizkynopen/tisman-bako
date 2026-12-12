@@ -1,10 +1,6 @@
 import type { StatusStok } from "@/types/models";
 
-const rupiahFormatter = new Intl.NumberFormat("id-ID", {
-  style: "currency",
-  currency: "IDR",
-  maximumFractionDigits: 0,
-});
+const angkaFormatter = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
 
 const tanggalFormatter = new Intl.DateTimeFormat("id-ID", {
   dateStyle: "long",
@@ -17,9 +13,9 @@ const tanggalJamFormatter = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
-/** 35000 → "Rp 35.000" */
+/** 35000 → "Rp35.000" (tanpa spasi, seperti prototype). */
 export function rupiah(nilai: number): string {
-  return rupiahFormatter.format(nilai);
+  return `Rp${angkaFormatter.format(nilai)}`;
 }
 
 export function tanggal(iso: string): string {

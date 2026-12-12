@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <title>seed demo</title>
+  </head>
+  <body style="margin: 0; background: #201913">
+    <script>
+      // Halaman bantu untuk pratinjau: isi sesi + keranjang lalu buka tujuan.
+      const sesi = {
+        user_id: 1,
+        nama: "Budi Santoso",
+        email: "budi@gmail.com",
+        no_hp: "081234567890",
+        role: "pembeli",
+        alamat_utama: "Jalan Merdeka No. 12, Pekanbaru 28111",
+      };
+      const keranjang = [
+        {
+          kunci: "1-101",
+          produk_id: 1,
+          nama: "Tembakau Racik Original",
+          ukuran: "50g",
+          varian: "50g · Original",
+          harga: 45000,
+          qty: 2,
+          stok: 24,
+          foto: "/img/kategori/tembakau.svg",
+        },
+        {
+          kunci: "7-0",
+          produk_id: 7,
+          nama: "Papir Reguler",
+          ukuran: "32 lembar",
+          varian: null,
+          harga: 12000,
+          qty: 1,
+          stok: 80,
+          foto: "/img/kategori/papir.svg",
+        },
+      ];
+      localStorage.setItem("tisman-bako.sesi", JSON.stringify(sesi));
+      localStorage.setItem("tisman-bako.keranjang", JSON.stringify(keranjang));
+      const tujuan = new URLSearchParams(location.search).get("ke") || "/keranjang";
+      location.replace(tujuan);
+    </script>
+  </body>
+</html>

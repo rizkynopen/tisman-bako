@@ -197,7 +197,7 @@ export function ProdukDetailPage() {
             <Button
               className="h-11 min-w-[140px] flex-1"
               disabled={habis}
-              onClick={() => tambahKeKeranjang(produk.nama)}
+              onClick={() => tambahKeKeranjang(produk, varian)}
             >
               Beli Sekarang
             </Button>
@@ -205,7 +205,7 @@ export function ProdukDetailPage() {
               variant="secondary"
               className="h-11"
               disabled={habis}
-              onClick={() => tambahKeKeranjang(produk.nama)}
+              onClick={() => tambahKeKeranjang(produk, varian)}
             >
               + Keranjang
             </Button>
