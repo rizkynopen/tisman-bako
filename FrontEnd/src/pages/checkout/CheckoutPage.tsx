@@ -4,6 +4,7 @@ import { ProductImage } from "@/components/product/ProductImage";
 import { Button } from "@/components/ui/Button";
 import { Steps } from "@/components/ui/Steps";
 import { Modal } from "@/components/ui/Modal";
+import { ModalAlamat } from "@/components/alamat/ModalAlamat";
 import { useAsync } from "@/hooks/useAsync";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/context/AuthContext";
@@ -36,6 +37,7 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
   const [setuju, setSetuju] = useState(false);
   const [mengirim, setMengirim] = useState(false);
   const [dialogAlamat, setDialogAlamat] = useState(false);
+  const [dialogTambah, setDialogTambah] = useState(false);
   const [alamatDipilih, setAlamatDipilih] = useState<string | null>(null);
 
   const daftarAlamat = useAsync(
@@ -117,12 +119,9 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
             </div>
 
             <div className="mt-3 flex flex-wrap gap-2">
-              <Link
-                to="/alamat"
-                className="flex h-9 items-center justify-center rounded-full border-[1.5px] border-accent px-4 text-[13px] font-semibold text-accent transition-colors duration-[120ms] hover:bg-accent/10"
-              >
+              <Button variant="outline" ukuran="sm" onClick={() => setDialogTambah(true)}>
                 + Tambah alamat baru
-              </Link>
+              </Button>
               <button
                 type="button"
                 onClick={() => setDialogAlamat(true)}
@@ -289,6 +288,17 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
           })}
         </div>
       </Modal>
+      {dialogTambah ? (
+        <ModalAlamat
+          buka
+          onTutup={() => setDialogTambah(false)}
+          onSelesai={(baru) => {
+            setDialogTambah(false);
+            setAlamatDipilih(`${baru.alamat_lengkap}, ${baru.kota} ${baru.kode_pos}`);
+            daftarAlamat.reload();
+          }}
+        />
+      ) : null}
     </section>
   );
 }

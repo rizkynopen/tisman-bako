@@ -64,8 +64,9 @@ Folder `.npm-cache/` sudah masuk `.gitignore`.
 **Storefront**
 - Beranda: hero dua warna, 5 kategori, carousel "Pilihan Minggu Ini" & "Koleksi Papir & Filter", Rekomendasi Paket, Informasi Toko
 - Katalog: pencarian header & halaman, filter kategori, saring harga, urutan, "Muat Lebih Banyak" (8 dari 22)
-- Detail produk: galeri + thumbnail, chip berat & rasa, komponen pelengkap, stepper, "Beli Sekarang" / "+ Keranjang", Produk Terkait
-- Auth: masuk, daftar (validasi 21+), lupa password 3 langkah
+- Detail produk: galeri + thumbnail, chip berat & rasa, komponen pelengkap, stepper, "Beli Sekarang" (alur `/beli-sekarang` tanpa menyentuh keranjang) / "+ Keranjang", Produk Terkait
+- Detail paket `/paket/:id`: isi paket, deskripsi, Produk Terkait
+- Auth: masuk, daftar (validasi 21+), lupa password 3 langkah dengan OTP 6 kotak + hitung mundur 3 menit + kirim ulang
 - Keranjang: kosong & isi, stepper, Hapus, panel Ringkasan
 - Checkout: 4 tahap, alamat + badge utama, kurir J&T/JNE, QRIS, T&C, ringkasan
 - QRIS: kode contoh "CONTOH", nominal, hitung mundur 15 menit, simulasi lunas
@@ -79,6 +80,18 @@ Folder `.npm-cache/` sudah masuk `.gitignore`.
 - Barang Keluar Non-Penjualan: KPI, filter tanggal & produk, tabel, modal pencatatan
 - Laporan: 5 tab (mutasi, barang masuk, penjualan, barang keluar, omset bulanan) dengan filter dan ekspor demo
 - Profil Administrator: nama tampilan + aktivitas terakhir
+
+## Rute
+
+| Rute | Akses | Halaman |
+|---|---|---|
+| `/` · `/katalog` · `/produk/:id` · `/paket/:id` | publik | beranda, katalog, detail produk, detail paket |
+| `/masuk` · `/daftar` · `/lupa` · `/lupa/otp` · `/lupa/password` | guest | auth 3 alur (alias `/lupa-password`) |
+| `/keranjang` · `/checkout` · `/beli-sekarang` · `/bayar/:kode` | pembeli | keranjang, checkout, beli sekarang, QRIS |
+| `/pesanan` · `/pesanan/:kode` | pembeli | riwayat & detail pesanan |
+| `/profil` · `/alamat` (alias `/akun`) | pembeli | akun |
+| `/admin` · `/admin/inventaris` · `/admin/paket` · `/admin/barang-keluar` · `/admin/laporan` · `/admin/profil` | admin | dashboard & modul admin |
+| `*` | — | 404 |
 
 ## Aturan bisnis yang berjalan
 
