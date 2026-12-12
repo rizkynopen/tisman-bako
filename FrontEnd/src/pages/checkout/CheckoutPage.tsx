@@ -34,6 +34,7 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
   const [dialogAlamat, setDialogAlamat] = useState(false);
   const [dialogTambah, setDialogTambah] = useState(false);
   const [alamatId, setAlamatId] = useState<number | null>(null);
+  const [pesananDibuat, setPesananDibuat] = useState(false);
 
   const daftarAlamat = useAsync(() => api.get<Alamat[]>("/alamat").then((hasil) => hasil.data), []);
 
@@ -67,7 +68,11 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
     [kunciRingkasan],
   );
 
-  if (itemAktif.length === 0) return <Navigate to={langsung ? "/katalog" : "/keranjang"} replace />;
+  /* Setelah pesanan dibuat keranjang memang kosong — jangan sampai penjaga ini
+     mengalihkan ke /keranjang sebelum halaman pembayaran terbuka. */
+  if (itemAktif.length === 0 && !pesananDibuat) {
+    return <Navigate to={langsung ? "/katalog" : "/keranjang"} replace />;
+  }
 
   const ringkasanAktif = ringkasan.data?.[kurir] ?? null;
   const subtotal = ringkasanAktif?.subtotal ?? itemAktif.reduce((n, i) => n + i.harga * i.qty, 0);
@@ -93,9 +98,12 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
         kode_pos: kodePos,
         setuju_tnc: setuju,
       });
+      // Tandai selesai dulu, baru kosongkan keranjang, agar penjaga keranjang
+      // kosong tidak menyalip navigasi ke halaman pembayaran.
+      setPesananDibuat(true);
+      navigate(`/bayar/${data.kode}`, { replace: true });
       if (langsung) hapusBeliSekarang();
       else kosongkan();
-      navigate(`/bayar/${data.kode}`, { replace: true });
     } catch (error: unknown) {
       tampilkan(error instanceof Error ? error.message : "Gagal membuat pesanan.", "galat");
     } finally {
