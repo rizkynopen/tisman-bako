@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Logo } from "@/components/layout/Logo";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
-import { cn } from "@/lib/cn";
 import { useToast } from "@/components/ui/Toast";
+import { cn } from "@/lib/cn";
 
 interface ItemNav {
   to: string;
@@ -18,6 +18,7 @@ function tautanPeran(peran: "pembeli" | "admin" | null): ItemNav[] {
     return [
       { to: "/admin", label: "Dashboard", akhir: true },
       { to: "/admin/inventaris", label: "Inventaris" },
+      { to: "/admin/paket", label: "Paket" },
       { to: "/admin/pesanan", label: "Pesanan" },
       { to: "/admin/laporan", label: "Laporan" },
     ];
@@ -39,19 +40,27 @@ export function Header() {
   const navigate = useNavigate();
   const lokasi = useLocation();
   const [buka, setBuka] = useState(false);
+  const [cari, setCari] = useState("");
 
   useEffect(() => {
     setBuka(false);
   }, [lokasi.pathname]);
 
   const navigasi = tautanPeran(user?.role ?? null);
+  const tampilkanCari = lokasi.pathname === "/";
 
   const kelasNav = ({ isActive }: { isActive: boolean }) =>
     cn(
-      "rounded-full px-4 py-2 text-sm font-medium transition-colors duration-[120ms]",
+      "rounded-full px-1 py-2 text-[13px] transition-colors duration-[120ms]",
       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
-      isActive ? "bg-surface-2 text-accent" : "text-muted hover:text-text",
+      isActive ? "font-semibold text-text" : "text-muted hover:text-text",
     );
+
+  const onCari = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const q = cari.trim();
+    navigate(q ? `/katalog?q=${encodeURIComponent(q)}` : "/katalog");
+  };
 
   const onKeluar = () => {
     keluar();
@@ -60,11 +69,11 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/60 bg-surface/80 backdrop-blur-xl">
-      <div className="container-page flex h-16 items-center justify-between gap-4">
+    <header className="sticky top-0 z-40 border-b border-border-soft bg-bg/95 backdrop-blur">
+      <div className="container-page flex h-16 items-center gap-6">
         <Logo />
 
-        <nav aria-label="Navigasi utama" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Navigasi utama" className="hidden items-center gap-5 md:flex">
           {navigasi.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.akhir} className={kelasNav}>
               {item.label}
@@ -72,20 +81,36 @@ export function Header() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
+        {tampilkanCari ? (
+          <form onSubmit={onCari} role="search" className="hidden flex-1 lg:block">
+            <label htmlFor="cari-header" className="sr-only">
+              Cari produk
+            </label>
+            <input
+              id="cari-header"
+              type="search"
+              value={cari}
+              onChange={(e) => setCari(e.target.value)}
+              placeholder="Cari tembakau, papir, filter"
+              className="h-10 w-full max-w-[470px] rounded-full border border-border bg-field px-4 text-[13px] text-text placeholder:text-muted/50 focus-visible:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            />
+          </form>
+        ) : null}
+
+        <div className="ml-auto flex items-center gap-2">
           {user?.role === "pembeli" ? (
             <Link
               to="/keranjang"
               aria-label={`Keranjang belanja, ${jumlah} item`}
-              className="relative flex size-11 items-center justify-center rounded-full border border-border text-text transition-colors duration-[120ms] hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+              className="relative flex size-9 items-center justify-center rounded-full border border-border text-text transition-colors duration-[120ms] hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
             >
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6">
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6">
                 <path d="M4 5h2l2.4 9.6A2 2 0 0 0 10.3 16h7.4a2 2 0 0 0 2-1.6L21 8H7" strokeLinecap="round" strokeLinejoin="round" />
                 <circle cx="10.5" cy="19.5" r="1.3" />
                 <circle cx="18" cy="19.5" r="1.3" />
               </svg>
               {jumlah > 0 ? (
-                <span className="absolute -right-0.5 -top-0.5 grid size-5 place-items-center rounded-full bg-accent text-[10px] font-bold text-bg">
+                <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-accent text-[9px] font-bold text-bg">
                   {jumlah}
                 </span>
               ) : null}
@@ -93,20 +118,22 @@ export function Header() {
           ) : null}
 
           {user ? (
-            <div className="hidden items-center gap-3 sm:flex">
-              <span className="text-sm text-muted">
+            <div className="hidden items-center gap-2 sm:flex">
+              <span className="text-[13px] text-muted">
                 Hai, <span className="font-semibold text-text">{user.nama}</span>
               </span>
-              <Button variant="ghost" onClick={onKeluar}>
+              <Button variant="secondary" ukuran="sm" onClick={onKeluar}>
                 Keluar
               </Button>
             </div>
           ) : (
             <div className="hidden items-center gap-2 sm:flex">
-              <LinkButton to="/masuk" variant="ghost">
+              <LinkButton to="/masuk" variant="secondary" ukuran="sm">
                 Masuk
               </LinkButton>
-              <LinkButton to="/daftar">Daftar</LinkButton>
+              <LinkButton to="/daftar" ukuran="sm">
+                Daftar
+              </LinkButton>
             </div>
           )}
 
@@ -116,9 +143,9 @@ export function Header() {
             aria-controls="menu-seluler"
             aria-label={buka ? "Tutup menu" : "Buka menu"}
             onClick={() => setBuka((v) => !v)}
-            className="flex size-11 items-center justify-center rounded-full border border-border text-text transition-colors duration-[120ms] hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg lg:hidden"
+            className="flex size-9 items-center justify-center rounded-full border border-border text-text transition-colors duration-[120ms] hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg lg:hidden"
           >
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8">
               {buka ? (
                 <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
               ) : (
@@ -130,14 +157,29 @@ export function Header() {
       </div>
 
       {buka ? (
-        <div id="menu-seluler" className="border-t border-border/60 bg-surface/95 backdrop-blur-xl lg:hidden">
-          <nav aria-label="Navigasi seluler" className="container-page flex flex-col gap-1 py-4">
+        <div id="menu-seluler" className="border-t border-border-soft bg-bg/98 backdrop-blur lg:hidden">
+          <div className="container-page flex flex-col gap-1 py-4">
+            {tampilkanCari ? (
+              <form onSubmit={onCari} role="search" className="mb-2">
+                <label htmlFor="cari-seluler" className="sr-only">
+                  Cari produk
+                </label>
+                <input
+                  id="cari-seluler"
+                  type="search"
+                  value={cari}
+                  onChange={(e) => setCari(e.target.value)}
+                  placeholder="Cari tembakau, papir, filter"
+                  className="h-10 w-full rounded-full border border-border bg-field px-4 text-[13px] text-text placeholder:text-muted/50 focus-visible:border-accent/60 focus-visible:outline-none"
+                />
+              </form>
+            ) : null}
             {navigasi.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.akhir} className={kelasNav}>
                 {item.label}
               </NavLink>
             ))}
-            <div className="mt-2 flex flex-col gap-2 border-t border-border/60 pt-4">
+            <div className="mt-2 flex flex-col gap-2 border-t border-border-soft pt-3">
               {user ? (
                 <Button variant="secondary" onClick={onKeluar}>
                   Keluar ({user.nama})
@@ -151,7 +193,7 @@ export function Header() {
                 </>
               )}
             </div>
-          </nav>
+          </div>
         </div>
       ) : null}
     </header>

@@ -3,10 +3,8 @@ import { cn } from "@/lib/cn";
 import { FOTO_PLACEHOLDER } from "@/lib/konstanta";
 
 /**
- * Gambar produk: preview & fallback.
- * - Path "/uploads/..." milik backend → ditambahi VITE_API_URL.
- * - width/height eksplisit + aspect-square mencegah CLS (§9).
- * - onError mengganti ke placeholder agar tidak muncul ikon rusak.
+ * Gambar produk: ilustrasi di atas latar surface-2, object-contain.
+ * Path "/uploads/..." milik backend → ditambahi VITE_API_URL.
  */
 export function ProductImage({
   src,
@@ -32,7 +30,7 @@ export function ProductImage({
       decoding="async"
       fetchPriority={prioritas ? "high" : "auto"}
       onError={() => setGagal(true)}
-      className={cn("aspect-square w-full object-cover", className)}
+      className={cn("h-full w-full object-contain", className)}
     />
   );
 }

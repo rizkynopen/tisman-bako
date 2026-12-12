@@ -25,6 +25,8 @@ export interface Produk {
   nama: string;
   kategori: Kategori;
   deskripsi: string;
+  /** Satuan tampil di kartu, mis. "50g", "32 lembar", "1 set" */
+  ukuran: string;
   harga: number;
   stok: number;
   status_stok: StatusStok;
@@ -37,6 +39,7 @@ export interface ItemPaket {
   qty: number;
 }
 
+/** Paket bundling dengan rincian isi (tampil di beranda). */
 export interface Paket {
   id: number;
   nama: string;
@@ -54,6 +57,8 @@ export interface KategoriRingkas {
 export interface Hero {
   eyebrow: string;
   judul: string;
+  /** Baris kedua judul, diberi warna aksen */
+  judul_aksen: string;
   subjudul: string;
 }
 
@@ -62,6 +67,7 @@ export interface Beranda {
   kategori: KategoriRingkas[];
   pilihan: Produk[];
   paket: Paket[];
+  koleksi: Produk[];
 }
 
 export interface User {

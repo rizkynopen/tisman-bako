@@ -1,36 +1,41 @@
 @import "tailwindcss";
 
 /* ============================================================
-   Token — sumber: DESIGN-SYSTEM.md §2, §3, §5, §11
+   Token — mengikuti prototype Tisman_Bako_Screens (JPG)
+   Palet lebih gelap & hangat daripada draft awal.
    Jangan menambah hex baru di luar blok ini.
    ============================================================ */
 @theme {
-  /* Warna §2 */
-  --color-bg: #1f1813;
-  --color-surface: #241d18;
-  --color-surface-2: #2c241d;
-  --color-border: #483b2f;
-  --color-text: #f7f0e4;
-  --color-muted: #c6b8a6;
-  --color-accent: #e8b268;
-  --color-accent-soft: #f6d28e;
+  /* Warna */
+  --color-bg: #17100d;
+  --color-bg-soft: #211812;
+  --color-bg-deep: #130d0b;
+  --color-surface: #221a14;
+  --color-surface-2: #2b211a;
+  --color-field: #1d1512;
+  --color-border: #3d2f24;
+  --color-border-soft: #2e231b;
+  --color-text: #f6efe4;
+  --color-muted: #a99a88;
+  --color-accent: #eab264;
+  --color-accent-soft: #f4c685;
   --color-ok: #7fae8f;
   --color-warn: #e8b268;
-  --color-danger: #f8b6a8;
+  --color-danger: #e8907f;
 
-  /* Tipografi §3 */
+  /* Tipografi */
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-display: "Plus Jakarta Sans Variable", "Inter Variable", ui-sans-serif, sans-serif;
 
-  /* Radius §5 */
+  /* Radius */
   --radius-xl: 12px;
   --radius-2xl: 16px;
 
-  /* Shadow §5 */
-  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.35);
-  --shadow-glow: 0 0 0 1px rgba(232, 178, 104, 0.25), 0 8px 32px rgba(232, 178, 104, 0.18);
+  /* Shadow */
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-glow: 0 0 0 1px rgba(234, 178, 100, 0.25), 0 10px 34px rgba(234, 178, 100, 0.16);
 
-  /* Motion §6.1 */
+  /* Motion */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --dur-fast: 120ms;
@@ -38,22 +43,18 @@
   --dur-slow: 320ms;
 }
 
-/* ============================================================
-   Base
-   ============================================================ */
 @layer base {
   html {
     color-scheme: dark;
     -webkit-text-size-adjust: 100%;
-    /* Sengaja tanpa `scroll-behavior: smooth` — smooth scroll ditangani Lenis
-       (DESIGN-SYSTEM §6.2 melarang smooth scroll global lewat CSS). */
+    /* Tanpa scroll-behavior: smooth — ditangani Lenis. */
   }
 
   body {
     background-color: var(--color-bg);
     color: var(--color-text);
     font-family: var(--font-sans);
-    font-size: 16px;
+    font-size: 15px;
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -64,6 +65,7 @@
   h3,
   h4 {
     font-family: var(--font-display);
+    letter-spacing: -0.01em;
     text-wrap: balance;
   }
 
@@ -77,7 +79,6 @@
     color: var(--color-bg);
   }
 
-  /* Scrollbar selaras tema (WebKit) */
   ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -93,7 +94,6 @@
     background: var(--color-surface-2);
   }
 
-  /* Hormati preferensi pengguna §7 */
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
@@ -113,31 +113,47 @@
    Utilitas proyek
    ============================================================ */
 
-/* Wadah konten §4 */
 @utility container-page {
   margin-inline: auto;
   width: 100%;
-  max-width: 1240px;
+  max-width: 1200px;
   padding-inline: 1rem;
   @media (width >= 40rem) {
     padding-inline: 1.5rem;
   }
 }
 
-/* Glassmorphism §5 — hanya untuk elemen mengapung */
+/* Label kecil di atas judul */
+@utility eyebrow {
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Merek: italic, kapital, berjarak — seperti wordmark di prototype */
+@utility wordmark {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 @utility glass {
-  background: color-mix(in srgb, var(--color-surface) 72%, transparent);
+  background: color-mix(in srgb, var(--color-surface) 78%, transparent);
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border: 1px solid rgba(247, 240, 228, 0.1);
+  border: 1px solid rgba(246, 239, 228, 0.08);
   box-shadow: var(--shadow-card);
 }
 
-/* Label kecil §3 */
-@utility eyebrow {
-  font-size: 12px;
-  line-height: 1.2;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+/* Baris carousel tanpa scrollbar terlihat */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }

@@ -1,32 +1,44 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
+import { ProductCard } from "@/components/product/ProductCard";
 import { ProductImage } from "@/components/product/ProductImage";
 import { Badge, Chip } from "@/components/ui/Badge";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { QtyStepper } from "@/components/ui/QtyStepper";
 import { ErrorState, PageSkeleton } from "@/components/ui/State";
-import { useToast } from "@/components/ui/Toast";
-import { useAuth } from "@/context/AuthContext";
-import { useCart } from "@/context/CartContext";
 import { useAsync } from "@/hooks/useAsync";
+import { useTambahKeranjang } from "@/hooks/useTambahKeranjang";
 import { api } from "@/lib/api";
 import { rupiah } from "@/lib/format";
+import { FOTO_KATEGORI } from "@/lib/konstanta";
 import type { Produk } from "@/types/models";
+
+/** Komponen pelengkap opsional (data demo, belum dari endpoint rekomendasi). */
+const PELENGKAP = [
+  { nama: "Papir Reguler", harga: 12000, foto: FOTO_KATEGORI.Papir },
+  { nama: "Filter Karbon", harga: 15000, foto: FOTO_KATEGORI.Filter },
+];
 
 export function ProdukDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const { tambah } = useCart();
-  const { tampilkan } = useToast();
+  const tambahKeKeranjang = useTambahKeranjang();
 
-  const { data: produk, loading, error, reload } = useAsync(
-    () => api.get<Produk>(`/produk/${id ?? ""}`).then((hasil) => hasil.data),
-    [id],
-  );
+  const { data, loading, error, reload } = useAsync(async () => {
+    const utama = await api.get<Produk>(`/produk/${id ?? ""}`);
+    const sejenis = await api.get<Produk[]>(
+      `/produk?kategori=${encodeURIComponent(utama.data.kategori)}&per=6`,
+    );
+    return {
+      produk: utama.data,
+      terkait: sejenis.data.filter((p) => p.id !== utama.data.id).slice(0, 4),
+    };
+  }, [id]);
 
   const [varianId, setVarianId] = useState<number | null>(null);
   const [qty, setQty] = useState(1);
+  const [pelengkap, setPelengkap] = useState<string[]>([]);
+
+  const produk = data?.produk ?? null;
 
   useEffect(() => {
     if (!produk || produk.varian.length === 0) return;
@@ -43,14 +55,9 @@ export function ProdukDetailPage() {
     [produk, varianId],
   );
 
-  const daftarBerat = useMemo(
-    () => (produk ? Array.from(new Set(produk.varian.map((v) => v.berat))) : []),
-    [produk],
-  );
-
   if (loading) {
     return (
-      <div className="container-page py-16">
+      <div className="container-page py-12">
         <PageSkeleton jumlah={4} />
       </div>
     );
@@ -58,12 +65,13 @@ export function ProdukDetailPage() {
 
   if (error || !produk) {
     return (
-      <div className="container-page py-16">
+      <div className="container-page py-12">
         <ErrorState pesan={error ?? "Produk tidak ditemukan."} onRetry={reload} />
       </div>
     );
   }
 
+  const daftarBerat = Array.from(new Set(produk.varian.map((v) => v.berat)));
   const beratAktif = varian?.berat ?? daftarBerat[0] ?? "";
   const daftarRasa = produk.varian.filter((v) => v.berat === beratAktif);
   const harga = varian?.harga ?? produk.harga;
@@ -82,65 +90,58 @@ export function ProdukDetailPage() {
     if (kandidat) setVarianId(kandidat.id);
   };
 
-  /** Cek peran sebelum menambah: guest diarahkan login, admin ditolak (R22). */
-  const bolehBelanja = (): boolean => {
-    if (!user) {
-      tampilkan("Silakan masuk sebagai Pembeli untuk berbelanja.", "info");
-      navigate("/masuk");
-      return false;
-    }
-    if (user.role !== "pembeli") {
-      tampilkan("Akun administrator tidak dapat berbelanja.", "galat");
-      return false;
-    }
-    return true;
-  };
-
-  const tambahKeranjang = () => {
-    if (habis || !bolehBelanja()) return;
-    tambah();
-    tampilkan(`${produk.nama} masuk keranjang.`);
-  };
-
-  const beliSekarang = () => {
-    if (habis || !bolehBelanja()) return;
-    navigate("/checkout");
+  const togglePelengkap = (nama: string) => {
+    setPelengkap((daftar) =>
+      daftar.includes(nama) ? daftar.filter((n) => n !== nama) : [...daftar, nama],
+    );
   };
 
   return (
-    <section className="container-page py-10">
-      <nav aria-label="Remah roti" className="mb-8 flex flex-wrap items-center gap-2 text-sm text-muted">
-        <Link to="/" className="hover:text-accent">
-          Beranda
-        </Link>
-        <span aria-hidden="true">/</span>
-        <Link to="/katalog" className="hover:text-accent">
-          Katalog
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span className="text-text">{produk.nama}</span>
-      </nav>
+    <section className="container-page py-8">
+      <Link
+        to="/katalog"
+        className="inline-flex items-center gap-1.5 text-[13px] text-muted transition-colors duration-[120ms] hover:text-accent"
+      >
+        <span aria-hidden="true">‹</span> Kembali ke katalog
+      </Link>
 
-      <div className="grid gap-10 lg:grid-cols-2">
-        <div className="overflow-hidden rounded-2xl border border-border bg-surface-2">
-          <ProductImage src={produk.foto} alt={`Foto ${produk.nama}`} prioritas />
+      <div className="mt-5 grid gap-10 lg:grid-cols-[1fr_1fr]">
+        {/* Galeri */}
+        <div className="flex flex-col gap-3">
+          <div className="relative flex aspect-square items-center justify-center rounded-2xl border border-border bg-surface-2 p-10">
+            <ProductImage src={produk.foto} alt={`Ilustrasi ${produk.nama}`} prioritas />
+            <span className="absolute bottom-3 right-4 text-[10px] text-muted/50">Foto produk</span>
+          </div>
+          <div className="flex gap-3">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className={
+                  i === 0
+                    ? "flex size-[68px] items-center justify-center rounded-xl border border-accent/60 bg-surface-2 p-2"
+                    : "flex size-[68px] items-center justify-center rounded-xl border border-border bg-surface-2 p-2"
+                }
+              >
+                <ProductImage src={produk.foto} alt="" className="opacity-80" />
+              </div>
+            ))}
+          </div>
         </div>
 
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="eyebrow text-accent">{produk.kategori}</p>
-              <Badge status={produk.status_stok} />
-            </div>
-            <h1 className="font-display text-4xl font-extrabold leading-tight tracking-tight">{produk.nama}</h1>
-            <p className="font-display text-3xl font-extrabold text-accent">{rupiah(harga)}</p>
-            <p className="text-muted">{produk.deskripsi}</p>
+        {/* Info & pembelian */}
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2.5">
+            <Badge status={produk.status_stok} className="w-fit" />
+            <h1 className="font-display text-[30px] font-extrabold leading-tight tracking-tight">
+              {produk.nama}
+            </h1>
+            <p className="font-display text-[26px] font-extrabold text-accent">{rupiah(harga)}</p>
           </div>
 
           {produk.varian.length > 0 ? (
-            <div className="flex flex-col gap-5">
-              <fieldset className="flex flex-col gap-3">
-                <legend className="mb-1 text-sm font-semibold text-text">Berat</legend>
+            <div className="flex flex-col gap-3 border-t border-border-soft pt-4">
+              <fieldset className="flex flex-col gap-2">
+                <legend className="text-[13px] text-muted">Berat</legend>
                 <div className="flex flex-wrap gap-2">
                   {daftarBerat.map((berat) => (
                     <Chip key={berat} aktif={berat === beratAktif} onClick={() => pilihBerat(berat)}>
@@ -150,8 +151,8 @@ export function ProdukDetailPage() {
                 </div>
               </fieldset>
 
-              <fieldset className="flex flex-col gap-3">
-                <legend className="mb-1 text-sm font-semibold text-text">Rasa</legend>
+              <fieldset className="flex flex-col gap-2">
+                <legend className="text-[13px] text-muted">Varian rasa</legend>
                 <div className="flex flex-wrap gap-2">
                   {daftarRasa.map((v) => (
                     <Chip
@@ -159,9 +160,9 @@ export function ProdukDetailPage() {
                       aktif={v.id === varianId}
                       onClick={() => pilihRasa(v.rasa)}
                       disabled={v.stok <= 0}
+                      className={v.stok <= 0 ? "opacity-45" : undefined}
                     >
                       {v.rasa}
-                      {v.stok <= 0 ? " (habis)" : ""}
                     </Chip>
                   ))}
                 </div>
@@ -169,40 +170,74 @@ export function ProdukDetailPage() {
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-surface p-4">
-            <QtyStepper nilai={qty} max={Math.max(1, stok)} onChange={setQty} />
-            <p className="text-sm text-muted">
-              {habis ? (
-                <span className="text-danger">Stok habis</span>
-              ) : (
-                <>Stok tersedia: {stok} · maksimal {stok} per pesanan</>
-              )}
-            </p>
+          <div className="flex flex-col gap-2 border-t border-border-soft pt-4">
+            <p className="text-[13px] text-muted">Lengkapi dengan komponen lain (opsional)</p>
+            <div className="flex flex-col gap-2">
+              {PELENGKAP.map((item) => (
+                <label
+                  key={item.nama}
+                  className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-field px-3 py-2.5"
+                >
+                  <input
+                    type="checkbox"
+                    checked={pelengkap.includes(item.nama)}
+                    onChange={() => togglePelengkap(item.nama)}
+                    className="size-4 accent-accent"
+                  />
+                  <img src={item.foto} alt="" width={24} height={24} className="size-6" />
+                  <span className="flex-1 text-[13px] text-text">{item.nama}</span>
+                  <span className="text-[13px] font-semibold text-accent">+ {rupiah(item.harga)}</span>
+                </label>
+              ))}
+            </div>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <Button className="flex-1" onClick={tambahKeranjang} disabled={habis} aria-disabled={habis}>
-              + Keranjang
-            </Button>
+          <div className="flex flex-wrap items-center gap-3 border-t border-border-soft pt-4">
+            <QtyStepper nilai={qty} max={Math.max(1, stok)} onChange={setQty} />
             <Button
-              className="flex-1"
-              variant="secondary"
-              onClick={beliSekarang}
+              className="h-11 min-w-[140px] flex-1"
               disabled={habis}
-              aria-disabled={habis}
+              onClick={() => tambahKeKeranjang(produk.nama)}
             >
               Beli Sekarang
             </Button>
+            <Button
+              variant="secondary"
+              className="h-11"
+              disabled={habis}
+              onClick={() => tambahKeKeranjang(produk.nama)}
+            >
+              + Keranjang
+            </Button>
           </div>
 
-          <p className="text-sm text-muted">
-            Dikirim dengan J&amp;T Reguler atau JNE Reguler. Pembayaran melalui QRIS dengan batas waktu 15 menit.
-          </p>
+          <div className="flex flex-col gap-1 text-[12px] text-muted">
+            <p>Hanya produk ini? Langsung checkout. Mau tambah komponen lain? Masukkan ke keranjang dulu.</p>
+            {habis ? <p className="text-danger">Stok habis — belum bisa dibeli.</p> : null}
+            {!habis && produk.varian.length > 0 ? <p>Stok tersedia: {stok}</p> : null}
+          </div>
 
-          <LinkButton to="/katalog" variant="ghost" className="self-start px-0">
-            ← Kembali ke Katalog
-          </LinkButton>
+          <p className="border-t border-border-soft pt-4 text-[13px] leading-relaxed text-muted">
+            {produk.deskripsi}
+          </p>
         </div>
+      </div>
+
+      {data && data.terkait.length > 0 ? (
+        <div className="mt-14">
+          <h2 className="font-display text-[26px] font-extrabold">Produk Terkait</h2>
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {data.terkait.map((item) => (
+              <ProductCard key={item.id} produk={item} />
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mt-10">
+        <LinkButton to="/katalog" variant="secondary" ukuran="sm">
+          ← Kembali ke Katalog
+        </LinkButton>
       </div>
     </section>
   );

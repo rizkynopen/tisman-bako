@@ -1,5 +1,5 @@
-import { FOTO_PLACEHOLDER } from "@/lib/konstanta";
-import type { Paket, Produk, Role, StatusStok } from "@/types/models";
+import { FOTO_KATEGORI } from "@/lib/konstanta";
+import type { Kategori, Paket, Produk, Role, StatusStok } from "@/types/models";
 
 /** Ambang D5 — hanya untuk data mock; backend tetap otoritas. */
 function status(stok: number): StatusStok {
@@ -8,136 +8,167 @@ function status(stok: number): StatusStok {
   return "tersedia";
 }
 
+function produk(
+  id: number,
+  nama: string,
+  kategori: Kategori,
+  ukuran: string,
+  harga: number,
+  stok: number,
+  deskripsi: string,
+  varian: Produk["varian"] = [],
+): Produk {
+  return {
+    id,
+    nama,
+    kategori,
+    deskripsi,
+    ukuran,
+    harga,
+    stok,
+    status_stok: status(stok),
+    foto: FOTO_KATEGORI[kategori],
+    varian,
+  };
+}
+
 /**
- * Data seed — Spesifikasi-Teknis-Final §10.3 (D11–D13).
- * Harga varian eksplisit; 100 g = harga dasar, 150 g = +50%.
- * TODO D10: harga varian masih perlu diputuskan bersama dosen/tim.
+ * Katalog demo — nama, harga, dan jumlah per kategori mengikuti prototype
+ * (22 produk: Tembakau 6 · Papir 4 · Filter 3 · Aksesori 3 · Paket 6).
+ * TODO D11: data skenario sidang memakai nama lain (Tembakau Linting Klasik
+ * Nusantara). Tukar di satu berkas ini bila dosen meminta data skenario.
  */
 export const PRODUK: Produk[] = [
+  produk(
+    1,
+    "Tembakau Racik Original",
+    "Tembakau",
+    "50g",
+    45000,
+    24,
+    "Racikan original untuk pemakaian harian. Aroma tanah dan kayu manis yang tenang, cocok untuk peracik pemula.",
+    [
+      { id: 101, berat: "50g", rasa: "Original", harga: 45000, stok: 24 },
+      { id: 102, berat: "100g", rasa: "Original", harga: 79000, stok: 10 },
+      { id: 103, berat: "50g", rasa: "Menthol", harga: 48000, stok: 6 },
+      { id: 104, berat: "100g", rasa: "Menthol", harga: 83000, stok: 4 },
+    ],
+  ),
+  produk(
+    2,
+    "Tembakau Racik Menthol",
+    "Tembakau",
+    "50g",
+    48000,
+    3,
+    "Sensasi dingin menthol dengan dasar tembakau ringan. Pas untuk tarikan yang lebih segar.",
+    [
+      { id: 201, berat: "50g", rasa: "Menthol", harga: 48000, stok: 3 },
+      { id: 202, berat: "100g", rasa: "Menthol", harga: 83000, stok: 0 },
+    ],
+  ),
+  produk(
+    3,
+    "Tembakau Racik Klasik",
+    "Tembakau",
+    "40g",
+    42000,
+    0,
+    "Rajangan klasik dengan aroma kuat. Stok sedang kosong dan menunggu kiriman pemasok.",
+  ),
+  produk(
+    4,
+    "Tembakau Racik Virginia",
+    "Tembakau",
+    "50g",
+    47000,
+    18,
+    "Tembakau Virginia dengan rasa manis alami dan pembakaran lambat.",
+  ),
+  produk(
+    5,
+    "Tembakau Racik Burley",
+    "Tembakau",
+    "50g",
+    44000,
+    30,
+    "Burley kering dengan tarikan ringan, favorit untuk campuran racikan malam.",
+  ),
+  produk(
+    6,
+    "Tembakau Racik Cengkeh",
+    "Tembakau",
+    "50g",
+    46000,
+    12,
+    "Campuran tembakau dan cengkeh dengan sensasi hangat di tenggorokan.",
+  ),
+
+  produk(7, "Papir Reguler", "Papir", "32 lembar", 12000, 80, "Papir tipis tanpa rasa tambahan. Isi 32 lembar per bungkus."),
+  produk(8, "Papir Slim", "Papir", "50 lembar", 14000, 45, "Ukuran slim memanjang untuk lintingan rapi dengan tarikan ringan."),
+  produk(9, "Papir Organik", "Papir", "32 lembar", 16000, 22, "Papir tanpa pemutih tambahan, cocok untuk peracik yang peka aroma."),
+  produk(10, "Papir King Size", "Papir", "25 lembar", 12000, 0, "Ukuran king size untuk lintingan besar. Stok sedang kosong."),
+
+  produk(11, "Filter Karbon", "Filter", "20 pcs", 15000, 60, "Filter dengan lapisan karbon aktif untuk menyaring sebagian tar."),
+  produk(12, "Filter Slim 6mm", "Filter", "40 pcs", 13000, 34, "Diameter 6 mm, pas untuk papir slim."),
+  produk(13, "Filter Menthol", "Filter", "20 pcs", 17000, 26, "Filter beraroma menthol untuk tarikan yang lebih dingin."),
+
+  produk(14, "Tempat Tembakau Kulit", "Aksesori", "1 pcs", 35000, 3, "Wadah kulit dengan lapisan dalam untuk menjaga kelembapan tembakau."),
+  produk(15, "Korek Gas Custom", "Aksesori", "1 pcs", 18000, 40, "Korek gas dengan semburan api stabil dan isi ulang."),
+  produk(16, "Alat Linting Manual", "Aksesori", "1 pcs", 25000, 25, "Alat linting manual berbahan kuningan dengan permukaan antislip."),
+
+  produk(17, "Paket Bundling Hemat", "Paket", "1 set", 65000, 12, "Paket hemat berisi tembakau, papir, dan filter dalam satu pembelian."),
+  produk(
+    18,
+    "Paket Tembakau Trio",
+    "Paket",
+    "1 set",
+    125000,
+    18,
+    "Tiga tembakau berbeda untuk mencoba beberapa karakter rasa sekaligus.",
+  ),
+  produk(19, "Paket Racik Lengkap", "Paket", "1 set", 98000, 9, "Paket lengkap untuk peracik yang ingin stok satu bulan."),
+  produk(20, "Paket Alat Racik", "Paket", "1 set", 70000, 3, "Alat linting, papir, dan filter dalam satu paket siap pakai."),
+  produk(21, "Paket Hadiah", "Paket", "1 kotak", 120000, 4, "Dikemas dalam kotak kayu, cocok untuk hadiah."),
+  produk(22, "Paket Pemula", "Paket", "1 set", 62000, 5, "Pilihan pertama untuk yang baru mulai meracik."),
+];
+
+/** Tiga bundling unggulan untuk bagian "Rekomendasi Paket" di beranda. */
+export const PAKET: Paket[] = [
   {
     id: 1,
-    nama: "Tembakau Linting Klasik Nusantara",
-    kategori: "Tembakau",
-    deskripsi:
-      "Tembakau racik kering dengan aroma tanah dan kayu manis. Pilihan aman untuk peracik pemula yang mencari rasa klasik.",
-    harga: 35000,
-    stok: 50,
-    status_stok: status(50),
-    foto: FOTO_PLACEHOLDER,
-    varian: [
-      { id: 101, berat: "100 g", rasa: "Original", harga: 35000, stok: 20 },
-      { id: 102, berat: "100 g", rasa: "Menthol", harga: 35000, stok: 15 },
-      { id: 103, berat: "150 g", rasa: "Mild", harga: 52500, stok: 15 },
+    nama: "Paket Bundling Hemat",
+    deskripsi: "Kombinasi paling sering dibeli.",
+    harga_paket: 65000,
+    foto: FOTO_KATEGORI.Paket,
+    item: [
+      { nama: "Tembakau Racik Original", qty: 1 },
+      { nama: "Papir Reguler", qty: 1 },
+      { nama: "Filter Karbon", qty: 1 },
     ],
   },
   {
     id: 2,
-    nama: "Tembakau Racik Premium Madura",
-    kategori: "Tembakau",
-    deskripsi:
-      "Rajangan halus dari Madura dengan tingkat kelembapan terjaga. Aroma kuat, cocok untuk racikan malam.",
-    harga: 45000,
-    stok: 4,
-    status_stok: status(4),
-    foto: FOTO_PLACEHOLDER,
-    varian: [
-      { id: 201, berat: "100 g", rasa: "Original", harga: 45000, stok: 4 },
-      { id: 202, berat: "150 g", rasa: "Mild", harga: 67500, stok: 0 },
+    nama: "Paket Pemula",
+    deskripsi: "Untuk yang baru mulai meracik.",
+    harga_paket: 62000,
+    foto: FOTO_KATEGORI.Paket,
+    item: [
+      { nama: "Tembakau Racik Burley", qty: 1 },
+      { nama: "Papir Slim", qty: 1 },
+      { nama: "Filter Slim 6mm", qty: 1 },
     ],
   },
   {
     id: 3,
-    nama: "Tembakau Cengkeh Racik",
-    kategori: "Tembakau",
-    deskripsi: "Campuran tembakau dan cengkeh dengan sensasi hangat di tenggorokan.",
-    harga: 40000,
-    stok: 3,
-    status_stok: status(3),
-    foto: FOTO_PLACEHOLDER,
-    varian: [{ id: 301, berat: "100 g", rasa: "Original", harga: 40000, stok: 3 }],
-  },
-  {
-    id: 4,
-    nama: "Papir Roll Premium",
-    kategori: "Papir",
-    deskripsi:
-      "Papir tipis tanpa rasa tambahan, pembakaran lambat dan rata. Isi 50 lembar per bungkus.",
-    harga: 15000,
-    stok: 120,
-    status_stok: status(120),
-    foto: FOTO_PLACEHOLDER,
-    varian: [],
-  },
-  {
-    id: 5,
-    nama: "Papir King Size Slim",
-    kategori: "Papir",
-    deskripsi: "Ukuran slim memanjang untuk lintingan rapi dengan tarikan lebih ringan.",
-    harga: 18000,
-    stok: 0,
-    status_stok: status(0),
-    foto: FOTO_PLACEHOLDER,
-    varian: [],
-  },
-  {
-    id: 6,
-    nama: "Filter Karbon Premium (1 pack)",
-    kategori: "Filter",
-    deskripsi: "Filter dengan lapisan karbon aktif untuk menyaring sebagian tar. Isi 120 butir.",
-    harga: 12000,
-    stok: 80,
-    status_stok: status(80),
-    foto: FOTO_PLACEHOLDER,
-    varian: [],
-  },
-  {
-    id: 7,
-    nama: "Alat Linting Manual",
-    kategori: "Aksesori",
-    deskripsi: "Alat linting manual berbahan kuningan dengan permukaan antislip.",
-    harga: 65000,
-    stok: 12,
-    status_stok: status(12),
-    foto: FOTO_PLACEHOLDER,
-    varian: [],
-  },
-  {
-    id: 8,
-    nama: "Kotak Simpan Aksesori",
-    kategori: "Aksesori",
-    deskripsi: "Kotak kayu berlapis kain untuk menyimpan tembakau, papir, dan filter.",
-    harga: 55000,
-    stok: 7,
-    status_stok: status(7),
-    foto: FOTO_PLACEHOLDER,
-    varian: [],
-  },
-];
-
-export const PAKET: Paket[] = [
-  {
-    id: 1,
-    nama: "Paket Bundling Pemula Tisman Bako",
-    deskripsi: "Semua yang dibutuhkan untuk mulai meracik: tembakau, papir, dan filter.",
-    harga_paket: 45000,
-    foto: FOTO_PLACEHOLDER,
+    nama: "Paket Racik Lengkap",
+    deskripsi: "Stok satu bulan untuk peracik rutin.",
+    harga_paket: 98000,
+    foto: FOTO_KATEGORI.Paket,
     item: [
-      { nama: "Tembakau Linting Klasik Nusantara 100 g", qty: 1 },
-      { nama: "Papir Roll Premium", qty: 1 },
-      { nama: "Filter Karbon Premium (1 pack)", qty: 1 },
-    ],
-  },
-  {
-    id: 2,
-    nama: "Paket Bundling Lengkap Tisman Bako",
-    deskripsi: "Paket lengkap 150 gram Mild dengan aksesori penyimpanan.",
-    harga_paket: 95000,
-    foto: FOTO_PLACEHOLDER,
-    item: [
-      { nama: "Tembakau Linting Klasik Nusantara 150 g Mild", qty: 1 },
-      { nama: "Papir Roll Premium", qty: 2 },
-      { nama: "Filter Karbon Premium (1 pack)", qty: 2 },
-      { nama: "Kotak Simpan Aksesori", qty: 1 },
+      { nama: "Tembakau Racik Premium", qty: 1 },
+      { nama: "Papir Reguler", qty: 2 },
+      { nama: "Filter Karbon", qty: 2 },
     ],
   },
 ];

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Ilustrasi paket">
+  <rect x="54" y="82" width="92" height="70" rx="10" fill="#c9a97a" />
+  <rect x="54" y="82" width="92" height="16" fill="#b9976a" />
+  <rect x="92" y="82" width="16" height="70" fill="#e3cba7" />
+  <path d="M100 78c-8-14-24-16-24-6 0 8 12 10 24 6z" fill="#e3cba7" />
+  <path d="M100 78c8-14 24-16 24-6 0 8-12 10-24 6z" fill="#e3cba7" />
+</svg>

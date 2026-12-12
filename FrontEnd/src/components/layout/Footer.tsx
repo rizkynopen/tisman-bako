@@ -1,28 +1,66 @@
 import { Link } from "react-router-dom";
+import { Logo } from "@/components/layout/Logo";
+import { DemoBadge } from "@/components/ui/Badge";
+
+const NAVIGASI = [
+  { to: "/", label: "Beranda" },
+  { to: "/katalog", label: "Katalog" },
+  { to: "/pesanan", label: "Pesanan Saya" },
+  { to: "/profil", label: "Profil" },
+];
 
 export function Footer() {
   return (
-    <footer className="mt-16 border-t border-border/60 bg-surface/40">
-      <div className="container-page flex flex-col gap-6 py-10 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-col gap-2">
-          <p className="font-display text-lg font-extrabold tracking-tight">Tisman Bako</p>
-          <p className="max-w-sm text-sm text-muted">
-            Toko tembakau dan perlengkapan racik. Melayani pengiriman J&amp;T Reguler dan JNE Reguler.
+    <footer className="mt-16 border-t border-border-soft bg-bg-deep">
+      <div className="container-page grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1fr]">
+        <div className="flex flex-col gap-3">
+          <Logo />
+          <p className="max-w-[230px] text-[13px] leading-relaxed text-muted">
+            Toko tembakau dan perlengkapan racik. Pilih, pesan, dan pantau pesananmu dalam satu tempat.
           </p>
-          <p className="text-xs text-muted/80">Produk hanya untuk pembeli berusia 21 tahun ke atas.</p>
         </div>
 
-        <nav aria-label="Tautan kaki" className="flex flex-col gap-2 text-sm">
-          <Link to="/katalog" className="text-muted transition-colors duration-[120ms] hover:text-accent">
-            Katalog
-          </Link>
-          <Link to="/masuk" className="text-muted transition-colors duration-[120ms] hover:text-accent">
-            Masuk
-          </Link>
-          <Link to="/daftar" className="text-muted transition-colors duration-[120ms] hover:text-accent">
-            Daftar
-          </Link>
-        </nav>
+        <div className="flex flex-col gap-2.5">
+          <h2 className="text-[13px] font-semibold text-text">Navigasi</h2>
+          {NAVIGASI.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="w-fit text-[13px] text-muted transition-colors duration-[120ms] hover:text-accent"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
+
+        <div className="flex flex-col gap-2.5">
+          <h2 className="text-[13px] font-semibold text-text">Informasi Toko</h2>
+          <p className="flex items-center gap-2 text-[13px] text-muted">
+            Alamat toko <DemoBadge />
+          </p>
+          <p className="flex items-center gap-2 text-[13px] text-muted">
+            Jam operasional <DemoBadge />
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2.5">
+          <h2 className="text-[13px] font-semibold text-text">Kontak</h2>
+          <p className="flex items-center gap-2 text-[13px] text-muted">
+            WhatsApp <DemoBadge />
+          </p>
+          <p className="flex items-center gap-2 text-[13px] text-muted">
+            Email <DemoBadge />
+          </p>
+        </div>
+      </div>
+
+      <div className="border-t border-border-soft">
+        <div className="container-page py-5">
+          <p className="text-[11px] leading-relaxed text-muted/70">
+            Prototype UI Tisman Bako. Produk, harga, stok, akun, dan informasi toko adalah data demo; belum
+            terhubung ke database, email OTP, payment gateway, atau API ekspedisi.
+          </p>
+        </div>
       </div>
     </footer>
   );

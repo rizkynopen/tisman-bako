@@ -1,6 +1,6 @@
 import { AKUN, PAKET, PRODUK } from "@/mocks/seed";
 import type { Meta } from "@/types/api";
-import type { Beranda, Kategori, Keranjang, Role, User } from "@/types/models";
+import type { Beranda, Kategori, Keranjang, Produk, Role, User } from "@/types/models";
 import { KATEGORI } from "@/types/models";
 
 /** Latensi buatan supaya skeleton & loading state benar-benar terlihat. */
@@ -43,11 +43,14 @@ const POLA_HP = /^(\+62|0)8\d{8,11}$/;
 function hitungKategori(): { nama: Kategori; jumlah: number }[] {
   return KATEGORI.map((nama) => ({
     nama,
-    jumlah:
-      nama === "Paket"
-        ? PAKET.length
-        : PRODUK.filter((p) => p.kategori === nama).length,
+    jumlah: PRODUK.filter((p) => p.kategori === nama).length,
   }));
+}
+
+function ambilProduk(ids: number[]): Produk[] {
+  return ids
+    .map((id) => PRODUK.find((p) => p.id === id))
+    .filter((p): p is Produk => Boolean(p));
 }
 
 /**
@@ -65,16 +68,15 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
   if (method === "GET" && jalur === "/beranda") {
     const data: Beranda = {
       hero: {
-        eyebrow: "Tisman Bako · Pekanbaru",
-        judul: "Tembakau pilihan, racikan yang tenang.",
-        subjudul:
-          "Tembakau racik, papir, dan filter yang dipilih satu per satu. Dikirim rapi dari Pekanbaru ke seluruh Indonesia.",
+        eyebrow: "Tembakau & perlengkapan racik",
+        judul: "Racik yang pas,",
+        judul_aksen: "kirim ke mana saja.",
+        subjudul: "Stok real-time, bayar QRIS, pantau pengiriman sampai tiba.",
       },
       kategori: hitungKategori(),
-      pilihan: [PRODUK[0], PRODUK[3], PRODUK[5], PRODUK[1]].filter(
-        (p): p is (typeof PRODUK)[number] => Boolean(p),
-      ),
+      pilihan: ambilProduk([1, 2, 3, 7, 11]),
       paket: PAKET,
+      koleksi: ambilProduk([7, 11, 8, 9, 12]),
     };
     return sukses(data);
   }

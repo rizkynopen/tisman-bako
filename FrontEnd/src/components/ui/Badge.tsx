@@ -3,28 +3,42 @@ import { cn } from "@/lib/cn";
 import { LABEL_STOK } from "@/lib/format";
 import type { StatusStok } from "@/types/models";
 
+/** Badge status — warna solid seperti prototype, teks gelap agar kontras. */
 const GAYA: Record<StatusStok, string> = {
-  tersedia: "border-ok/30 bg-ok/10 text-ok",
-  menipis: "border-warn/30 bg-warn/10 text-warn",
-  habis: "border-danger/30 bg-danger/10 text-danger",
+  tersedia: "bg-ok text-bg",
+  menipis: "bg-warn text-bg",
+  habis: "bg-danger text-bg",
 };
 
-/** Badge §12 — warna otomatis dari status stok, bukan dipilih manual. */
 export function Badge({ status, className }: { status: StatusStok; className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold",
+        "inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold leading-none",
         GAYA[status],
         className,
       )}
     >
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
       {LABEL_STOK[status]}
     </span>
   );
 }
 
+/** Penanda data demo di footer/prototype. */
+export function DemoBadge({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border border-accent/40 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-accent",
+        className,
+      )}
+    >
+      Demo
+    </span>
+  );
+}
+
+/** Chip filter — aktif berisi amber, tidak aktif bergaris. */
 export function Chip({
   aktif = false,
   className,
@@ -35,11 +49,11 @@ export function Chip({
       type="button"
       aria-pressed={aktif}
       className={cn(
-        "h-11 rounded-full border px-5 text-sm font-medium transition-colors duration-[120ms]",
+        "h-9 rounded-full px-4 text-[13px] font-medium transition-colors duration-[120ms]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
         aktif
-          ? "border-accent bg-accent/10 text-accent"
-          : "border-border text-muted hover:border-muted/40 hover:text-text",
+          ? "bg-accent text-bg"
+          : "border border-border text-muted hover:border-accent/40 hover:text-text",
         className,
       )}
       {...props}

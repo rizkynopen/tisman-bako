@@ -6,6 +6,8 @@ Antarmuka storefront (pembeli) dan dashboard (admin) untuk sistem informasi **Ti
 
 > Backend (FastAPI) dan database dikerjakan terpisah. Frontend berjalan penuh dengan **API mock** yang mengikuti kontrak `Pembagian-Kerja-FE-BE-DB.md` §3.
 
+**Referensi visual:** `Tisman_Bako_Semua_Screen_JPG.zip` (36 layar prototype). Warna, tipografi, kartu, dan tata letak mengikuti berkas itu — bukan draft `DESIGN-SYSTEM.md` yang lebih awal.
+
 ---
 
 ## Menjalankan
@@ -65,24 +67,24 @@ $env:VITE_MOCK_FAIL = "produk"; npm run dev
 
 ## Yang sudah jalan
 
-- **Beranda** — hero, 5 kartu kategori, Pilihan Minggu Ini, Rekomendasi Paket, scroll reveal GSAP
-- **Katalog** — pencarian, filter kategori, urutan, paginasi 6 per halaman (semua tersimpan di URL)
-- **Detail produk** — pemilihan berat & rasa, stepper jumlah dibatasi stok, tombol nonaktif saat habis
-- **Auth** — masuk, daftar (validasi 21+, email, password, no HP), lupa password 3 langkah
+- **Beranda** — hero dua warna, 5 kartu kategori, "Pilihan Minggu Ini", "Rekomendasi Paket", "Koleksi Papir & Filter", "Informasi Toko", footer 4 kolom + penanda DEMO
+- **Katalog** — pencarian di header & halaman, filter kategori, saring harga, urutan, "Muat Lebih Banyak" (8 dari 22 produk)
+- **Detail produk** — galeri + thumbnail, chip berat & rasa, komponen pelengkap opsional, stepper jumlah, "Beli Sekarang" / "+ Keranjang", "Produk Terkait"
+- **Auth** — masuk, daftar (validasi 21+), lupa password 3 langkah dengan indikator tahap; kartu terpusat + emblem
 - **Guard peran** — guest / pembeli / admin; admin tidak bisa berbelanja, guest diarahkan ke login
 - **Halaman placeholder** untuk keranjang, checkout/QRIS, pesanan, profil, dan admin — bertanda "Segera hadir", tanpa rute mati
 - **Lazy loading** — halaman admin & checkout dimuat terpisah dari bundle awal
-- **Reduced motion** — Lenis, GSAP, dan View Transition berhenti saat OS meminta kurangi gerak
+- **Reduced motion** — Lenis, GSAP, dan animasi dimatikan saat OS meminta kurangi gerak
 
 ## Yang sengaja belum (fase berikutnya)
 
+Layar-layarnya sudah ada di zip prototype dan akan dibangun dengan gaya yang sekarang:
+
 | Bagian | Fase |
 |---|---|
-| Keranjang penuh (CRUD + stepper) | 3 |
-| Checkout, ongkir zona, QRIS + hitung mundur | 4 |
-| Pesanan pembeli & konfirmasi terima | 5 |
-| Admin inventaris, barang keluar, tambah produk | 6 |
-| Admin pesanan + input resi, laporan `.xlsx` | 7 |
+| Keranjang kosong / isi, checkout, QRIS | 3–4 |
+| Pesanan pembeli, detail pesanan, profil, alamat | 5 |
+| Admin dashboard, inventaris, paket, barang keluar/kembali, laporan | 6–7 |
 
 ---
 
@@ -91,14 +93,14 @@ $env:VITE_MOCK_FAIL = "produk"; npm run dev
 ```
 src/
 ├─ components/
-│  ├─ layout/     Logo · Header · Footer · Layout (skip link, Suspense)
-│  ├─ product/    ProductCard · CategoryCard · ProductImage (fallback foto)
-│  ├─ ui/         Button · Input · Badge · Chip · Card · Skeleton · State · Toast · QtyStepper
+│  ├─ layout/     Logo (emblem + wordmark) · Header · Footer · AuthCard · Layout
+│  ├─ product/    ProductCard · CategoryCard · Carousel · ProductImage
+│  ├─ ui/         Button · Input · Badge · Card · State · Toast · QtyStepper
 │  └─ RouteGuard.tsx
 ├─ context/       AuthContext · CartContext
-├─ hooks/         useAsync · useReducedMotion · useSmoothScroll
+├─ hooks/         useAsync · useReducedMotion · useSmoothScroll · useTambahKeranjang
 ├─ lib/           api · format · cn · konstanta · viewTransition
-├─ mocks/         seed (§10.3) · handlers (router tiruan)
+├─ mocks/         seed (22 produk) · handlers (router tiruan)
 ├─ pages/         beranda · katalog · produk · auth · admin · checkout · PlaceholderPage
 ├─ styles/        index.css (token @theme)
 └─ types/         api · models
@@ -114,14 +116,14 @@ Ganti aset tanpa menyentuh komponen — cukup timpa berkasnya:
 
 | Aset | Lokasi | Ukuran |
 |---|---|---|
-| Logo penuh | `public/brand/logo.svg` | SVG |
-| Logo ringkas / favicon | `public/brand/logo-mark.svg`, `favicon.svg` | SVG 32×32 |
+| Emblem (logo bulat) | `public/brand/emblem.svg` | SVG persegi |
+| Logo penuh / favicon | `public/brand/logo.svg`, `favicon.svg` | SVG |
+| Ilustrasi kategori | `public/img/kategori/*.svg` | SVG 200×200 |
 | Foto produk | `public/img/produk/<slug>.webp` | 600×600, ≤ 120 KB |
-| Gambar pengganti | `public/img/placeholder-produk.svg` | — |
 
-`ProductImage` otomatis memakai placeholder bila berkas tidak ditemukan. Path dari backend (`/uploads/...`) otomatis diberi prefiks `VITE_API_URL`.
+`ProductImage` otomatis memakai ilustrasi kategori bila berkas produk tidak ditemukan. Path dari backend (`/uploads/...`) otomatis diberi prefiks `VITE_API_URL`.
 
-> TODO D10: harga varian (100 g / 150 g) masih asumsi di `src/mocks/seed.ts` dan perlu diputuskan bersama dosen/tim.
+> TODO D11: data seed mengikuti prototype (22 produk: Tembakau 6 · Papir 4 · Filter 3 · Aksesori 3 · Paket 6). Bila dosen meminta data skenario sidang, tukar di `src/mocks/seed.ts` saja.
 
 ---
 
@@ -130,10 +132,10 @@ Ganti aset tanpa menyentuh komponen — cukup timpa berkasnya:
 | Uji | Hasil |
 |---|---|
 | `npm run build` | lolos, 0 error TypeScript |
-| Bundle awal | ±150 KB gzip (< 200 KB), GSAP/Lenis/admin/checkout jadi chunk terpisah |
-| Render beranda, katalog, detail, masuk, daftar, lupa, 404 | terverifikasi (headless Edge) |
+| Bundle awal | ±153 KB gzip (< 200 KB), GSAP/Lenis/admin/checkout jadi chunk terpisah |
+| Render beranda, katalog, detail, masuk, lupa, 404 | terverifikasi (headless Edge) |
+| Lebar 375 px | `scrollWidth 365 < innerWidth 375` (tanpa overflow halaman) |
+| Reduced motion | seluruh konten tampil penuh tanpa animasi |
 | Guest membuka `/admin` | dialihkan ke `/masuk` |
-| Lebar 375 px | `scrollWidth == innerWidth == 375` (tanpa overflow horizontal) |
-| Aset belum ada | fallback SVG tampil, tidak ada ikon rusak |
 
 Tangkapan layar uji ada di `.screenshots/` (di-ignore git).

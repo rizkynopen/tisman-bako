@@ -25,3 +25,6 @@ npm-debug.log*
 
 # os
 Thumbs.db
+
+# referensi desain (ekstraksi zip prototype)
+.design-ref/
