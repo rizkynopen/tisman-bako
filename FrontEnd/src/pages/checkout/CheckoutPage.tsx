@@ -12,18 +12,13 @@ import { useCart } from "@/context/CartContext";
 import { api } from "@/lib/api";
 import { bacaBeliSekarang, hapusBeliSekarang } from "@/lib/beliSekarang";
 import { rupiah } from "@/lib/format";
-import type { Alamat, BarisCheckout, Kurir } from "@/types/models";
+import type { Alamat, BarisCheckout, Kurir, RingkasanCheckout } from "@/types/models";
 import { cn } from "@/lib/cn";
 
 const PILIHAN_KURIR: { nama: Kurir; estimasi: string }[] = [
   { nama: "J&T Reguler", estimasi: "Estimasi 3-5 hari" },
   { nama: "JNE Reguler", estimasi: "Estimasi 3-4 hari" },
 ];
-
-/** Ongkir zona A (kode pos 28111) — dipakai sampai backend menyediakan hitungan. */
-function ongkirLokal(kurir: Kurir): number {
-  return kurir === "J&T Reguler" ? 10000 : 12000;
-}
 
 export default function CheckoutPage({ langsung = false }: { langsung?: boolean }) {
   const { user } = useAuth();
@@ -38,19 +33,49 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
   const [mengirim, setMengirim] = useState(false);
   const [dialogAlamat, setDialogAlamat] = useState(false);
   const [dialogTambah, setDialogTambah] = useState(false);
-  const [alamatDipilih, setAlamatDipilih] = useState<string | null>(null);
+  const [alamatId, setAlamatId] = useState<number | null>(null);
 
-  const daftarAlamat = useAsync(
-    () => api.get<Alamat[]>("/alamat").then((hasil) => hasil.data),
-    [],
+  const daftarAlamat = useAsync(() => api.get<Alamat[]>("/alamat").then((hasil) => hasil.data), []);
+
+  /* Alamat & kode pos menentukan ongkir — dihitung server lewat /checkout/ringkasan. */
+  const alamatTerpilih =
+    daftarAlamat.data?.find((a) => a.id === alamatId) ??
+    daftarAlamat.data?.find((a) => a.is_utama) ??
+    null;
+  const kodePos = alamatTerpilih?.kode_pos ?? "28111";
+
+  const barisCheckout: BarisCheckout[] = itemAktif.map((i) => ({
+    produk_id: i.produk_id,
+    varian_id: null,
+    qty: i.qty,
+  }));
+  const kunciRingkasan = `${JSON.stringify(barisCheckout)}|${kurir}|${kodePos}`;
+
+  const ringkasan = useAsync(
+    () =>
+      Promise.all(
+        PILIHAN_KURIR.map((k) =>
+          api
+            .post<RingkasanCheckout>("/checkout/ringkasan", {
+              items: barisCheckout,
+              kurir: k.nama,
+              kode_pos: kodePos,
+            })
+            .then((hasil) => [k.nama, hasil.data] as const),
+        ),
+      ).then((pasangan) => Object.fromEntries(pasangan) as Record<Kurir, RingkasanCheckout>),
+    [kunciRingkasan],
   );
 
   if (itemAktif.length === 0) return <Navigate to={langsung ? "/katalog" : "/keranjang"} replace />;
 
-  const subtotal = itemAktif.reduce((n, i) => n + i.harga * i.qty, 0);
-  const ongkir = ongkirLokal(kurir);
-  const total = subtotal + ongkir;
-  const alamat = alamatDipilih ?? user?.alamat_utama ?? "";
+  const ringkasanAktif = ringkasan.data?.[kurir] ?? null;
+  const subtotal = ringkasanAktif?.subtotal ?? itemAktif.reduce((n, i) => n + i.harga * i.qty, 0);
+  const ongkir = ringkasanAktif?.ongkir ?? null;
+  const total = ringkasanAktif?.total ?? subtotal;
+  const alamat = alamatTerpilih
+    ? `${alamatTerpilih.alamat_lengkap}, ${alamatTerpilih.kota} ${alamatTerpilih.kode_pos}`
+    : (user?.alamat_utama ?? "");
 
   const buatPesanan = async () => {
     if (!setuju) return;
@@ -65,7 +90,7 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
         items: baris,
         kurir,
         alamat,
-        kode_pos: "28111",
+        kode_pos: kodePos,
         setuju_tnc: setuju,
       });
       if (langsung) hapusBeliSekarang();
@@ -101,12 +126,16 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2">
-                    <span className="font-display text-[14px] font-bold text-text">{user?.nama}</span>
-                    <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold text-accent">
-                      Alamat Utama
+                    <span className="font-display text-[14px] font-bold text-text">
+                      {alamatTerpilih?.nama_penerima ?? user?.nama}
                     </span>
+                    {alamatTerpilih?.is_utama ?? !alamatTerpilih ? (
+                      <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold text-accent">
+                        Alamat Utama
+                      </span>
+                    ) : null}
                   </p>
-                  <p className="mt-1 text-[13px] text-muted">{user?.no_hp}</p>
+                  <p className="mt-1 text-[13px] text-muted">{alamatTerpilih?.no_hp ?? user?.no_hp}</p>
                   <p className="mt-0.5 text-[13px] text-muted">{alamat || "Alamat belum diisi."}</p>
                 </div>
                 <Link
@@ -160,7 +189,7 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
                       <span className="block text-[11px] text-muted">{estimasi}</span>
                     </span>
                     <span className="text-[13px] font-semibold text-text">
-                      {rupiah(ongkirLokal(nama))}
+                      {ringkasan.data?.[nama] ? rupiah(ringkasan.data[nama].ongkir) : "…"}
                     </span>
                   </label>
                 );
@@ -226,7 +255,7 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
             </div>
             <div className="flex items-center justify-between">
               <dt className="text-muted">Ongkos kirim</dt>
-              <dd className="text-text">{rupiah(ongkir)}</dd>
+              <dd className="text-text">{ongkir === null ? "Menghitung…" : rupiah(ongkir)}</dd>
             </div>
             <div className="mt-1 flex items-center justify-between">
               <dt className="font-display text-[15px] font-bold text-text">Total tagihan</dt>
@@ -236,7 +265,7 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
 
           <Button
             className="mt-4 w-full"
-            disabled={!setuju || mengirim}
+            disabled={!setuju || mengirim || ongkir === null}
             onClick={buatPesanan}
             aria-describedby={!setuju ? "alasan-tnc" : undefined}
           >
@@ -272,8 +301,8 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
                 <input
                   type="radio"
                   name="alamat-checkout"
-                  checked={alamat === teks}
-                  onChange={() => setAlamatDipilih(teks)}
+                  checked={alamatTerpilih?.id === a.id}
+                  onChange={() => setAlamatId(a.id)}
                   className="mt-1 size-4 accent-accent"
                 />
                 <span className="flex flex-col">
@@ -294,7 +323,7 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
           onTutup={() => setDialogTambah(false)}
           onSelesai={(baru) => {
             setDialogTambah(false);
-            setAlamatDipilih(`${baru.alamat_lengkap}, ${baru.kota} ${baru.kode_pos}`);
+            setAlamatId(baru.id);
             daftarAlamat.reload();
           }}
         />
