@@ -67,9 +67,9 @@ export function PesananPage() {
       {!loading && !error && daftar.length === 0 ? (
         <div className="mt-6">
           <EmptyState
-            judul="Anda belum memiliki riwayat pesanan"
+            judul="Anda belum memiliki riwayat pesanan."
             pesan="Pesanan yang Anda buat akan muncul di halaman ini."
-            aksi={<LinkButton to="/katalog">Ke Katalog</LinkButton>}
+            aksi={<LinkButton to="/katalog">Lihat katalog produk</LinkButton>}
           />
         </div>
       ) : null}

@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { AuthCard } from "@/components/layout/AuthCard";
 import { Button } from "@/components/ui/Button";
 import { Input, InputPassword } from "@/components/ui/Input";
@@ -30,8 +30,12 @@ const KETERANGAN: Record<Langkah, string> = {
 export function LupaPage() {
   const navigate = useNavigate();
   const { tampilkan } = useToast();
+  const { langkah: langkahParam } = useParams<{ langkah?: string }>();
 
-  const [langkah, setLangkah] = useState<Langkah>("email");
+  const langkahAwal: Langkah =
+    langkahParam === "otp" ? "otp" : langkahParam === "password" ? "password" : "email";
+
+  const [langkah, setLangkah] = useState<Langkah>(langkahAwal);
   const [email, setEmail] = useState("");
   const [kode, setKode] = useState("");
   const [token, setToken] = useState("");
@@ -41,6 +45,13 @@ export function LupaPage() {
   const [mengirim, setMengirim] = useState(false);
 
   const indeks = LANGKAH.findIndex((l) => l.kunci === langkah);
+
+  /* URL ikut langkah agar /lupa/otp dan /lupa/password bisa dibuka langsung. */
+  useEffect(() => {
+    const jalur = langkah === "email" ? "/lupa" : `/lupa/${langkah}`;
+    navigate(jalur, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [langkah]);
 
   const onKirimEmail = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

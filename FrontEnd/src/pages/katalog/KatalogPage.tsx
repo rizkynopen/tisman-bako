@@ -176,11 +176,11 @@ export function KatalogPage() {
       {!loading && !error && daftar.length === 0 ? (
         <div className="mt-6">
           <EmptyState
-            judul="Produk yang Anda cari tidak ditemukan"
-            pesan="Coba kata kunci lain, atau tampilkan semua produk."
+            judul="Produk yang Anda cari tidak ditemukan."
+            pesan="Coba kata kunci lain atau hapus filter."
             aksi={
               <Button variant="secondary" onClick={reset}>
-                Tampilkan semua
+                Hapus filter
               </Button>
             }
           />

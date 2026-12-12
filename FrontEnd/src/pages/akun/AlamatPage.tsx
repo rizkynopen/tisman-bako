@@ -181,7 +181,7 @@ export function AlamatPage() {
               Batal
             </Button>
             <Button onClick={simpan} disabled={mengirim}>
-              {mengirim ? "Menyimpan…" : "Simpan"}
+              {mengirim ? "Menyimpan…" : editId === null ? "Simpan dan terapkan" : "Simpan"}
             </Button>
           </>
         }

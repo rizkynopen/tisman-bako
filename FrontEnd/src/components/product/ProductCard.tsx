@@ -29,26 +29,26 @@ export function ProductCard({ produk, className }: { produk: Produk; className?:
           alt={`Ilustrasi ${produk.nama}`}
           className="transition-transform duration-[320ms] ease-out group-hover:scale-[1.04]"
         />
-        <Badge status={produk.status_stok} className="absolute left-3 top-3" />
-        <span className="absolute bottom-2 right-3 text-[9px] text-muted/50">Foto produk</span>
+        <Badge status={produk.status_stok} className="absolute left-2.5 top-2.5" />
+        <span className="absolute bottom-2 right-3 text-[10.5px] font-medium text-muted/75">Foto produk</span>
       </Link>
 
-      <div className="flex flex-1 flex-col gap-1 p-3.5">
-        <p className="eyebrow text-[10px] text-muted">{produk.kategori}</p>
+      <div className="flex flex-1 flex-col gap-[3px] px-3.5 py-3">
+        <p className="eyebrow text-muted">{produk.kategori}</p>
         <h3 className="font-display text-[15px] font-bold leading-snug">
           <Link to={`/produk/${produk.id}`} className="hover:text-accent">
             {produk.nama}
           </Link>
         </h3>
-        <p className="text-[11px] text-muted">
+        <p className="text-[12.5px] text-muted">
           {produk.ukuran} · Sisa {produk.stok}
         </p>
-        <p className="mt-1 font-display text-lg font-extrabold text-accent">{rupiah(produk.harga)}</p>
+        <p className="mt-1 font-display text-[17px] font-extrabold text-accent">{rupiah(produk.harga)}</p>
 
         <div className="mt-auto flex gap-2 pt-2.5">
           <Link
             to={`/produk/${produk.id}`}
-            className="flex h-9 flex-1 items-center justify-center rounded-full border border-border text-[12px] font-semibold text-text transition-colors duration-[120ms] hover:border-accent/50 hover:bg-surface-2"
+            className="flex h-9 flex-1 items-center justify-center rounded-full border-[1.5px] border-accent text-[13px] font-semibold text-accent transition-colors duration-[120ms] hover:bg-accent/10"
           >
             Lihat Detail
           </Link>
@@ -73,23 +73,23 @@ export function CategoryCard({ kategori }: { kategori: KategoriRingkas }) {
     <Link
       to={`/katalog?kategori=${encodeURIComponent(kategori.nama)}`}
       className={cn(
-        "group flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3",
+        "group flex flex-col gap-2 rounded-2xl border border-border bg-surface p-5",
         "transition-colors duration-[200ms] hover:border-accent/40",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
       )}
     >
-      <span className="flex aspect-[1.25] items-center justify-center rounded-xl bg-surface-2 p-3">
+      <span className="flex aspect-[1.25] items-center justify-center rounded-xl bg-surface-2 p-4">
         <img
           src={FOTO_KATEGORI[kategori.nama]}
           alt=""
-          width={64}
-          height={64}
+          width={84}
+          height={84}
           loading="lazy"
-          className="size-14 transition-transform duration-[320ms] group-hover:scale-105"
+          className="size-[84px] transition-transform duration-[320ms] group-hover:scale-105"
         />
       </span>
-      <span className="font-display text-[13px] font-bold text-text">{kategori.nama}</span>
-      <span className="-mt-1.5 text-[11px] text-muted">{kategori.jumlah} produk</span>
+      <span className="font-display text-[17px] font-bold text-text">{kategori.nama}</span>
+      <span className="-mt-1 text-[13px] text-muted">{kategori.jumlah} produk</span>
     </Link>
   );
 }

@@ -69,8 +69,8 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border-soft bg-bg-deep">
-      <div className="container-page flex h-[72px] items-center gap-7">
+    <header className="sticky top-0 z-40 border-b border-border-soft bg-bg">
+      <div className="container-page flex h-[79px] items-center gap-5">
         <Logo />
 
         <nav aria-label="Navigasi utama" className="hidden items-center gap-5 md:flex">

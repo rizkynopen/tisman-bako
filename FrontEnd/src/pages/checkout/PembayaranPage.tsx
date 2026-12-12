@@ -105,7 +105,7 @@ export default function PembayaranPage() {
         </p>
 
         <p className="mt-1 text-center text-[12px] text-muted">
-          Ini visual prototype, bukan kode pembayaran aktif.
+          Scan dengan e-wallet atau mobile banking. Ini QR contoh untuk prototype.
         </p>
 
         <Button className="mt-5 w-full" ukuran="lg" disabled={memproses} onClick={simulasiLunas}>
@@ -113,8 +113,8 @@ export default function PembayaranPage() {
         </Button>
 
         <p className="mt-3 text-center">
-          <Link to="/pesanan" className="text-[13px] font-medium text-accent hover:text-accent-soft">
-            Lihat pesanan saya
+          <Link to="/checkout" className="text-[13px] font-medium text-accent hover:text-accent-soft">
+            ← Ubah pesanan
           </Link>
         </p>
       </div>

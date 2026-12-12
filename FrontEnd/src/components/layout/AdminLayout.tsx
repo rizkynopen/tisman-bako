@@ -69,8 +69,8 @@ export function AdminLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-bg">
-      <header className="border-b border-border-soft bg-bg-deep">
-        <div className="container-admin flex h-[72px] items-center justify-between gap-4">
+      <header className="border-b border-border-soft bg-bg">
+        <div className="container-admin flex h-[79px] items-center justify-between gap-4">
           <Logo />
 
           <div className="flex items-center gap-3">
@@ -95,7 +95,7 @@ export function AdminLayout() {
       </header>
 
       <div className="container-admin flex flex-1 items-start gap-5 py-6">
-        <aside className="hidden w-[228px] shrink-0 rounded-2xl border border-border bg-surface p-3 md:block">
+        <aside className="hidden w-[260px] shrink-0 rounded-2xl border border-border bg-surface p-3 md:block">
           <nav aria-label="Menu admin" className="flex flex-col gap-1">
             {MENU.map((item) => (
               <NavLink

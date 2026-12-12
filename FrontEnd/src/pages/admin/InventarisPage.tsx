@@ -4,6 +4,7 @@ import { ModalBarangMasuk, ModalProduk } from "@/components/admin/Modals";
 import { ProductImage } from "@/components/product/ProductImage";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 import { ErrorState, PageSkeleton } from "@/components/ui/State";
 import { useToast } from "@/components/ui/Toast";
 import { useAsync } from "@/hooks/useAsync";
@@ -35,6 +36,7 @@ export default function InventarisPage() {
   const [produkEdit, setProdukEdit] = useState<Produk | null>(null);
   const [modalMasuk, setModalMasuk] = useState(false);
   const [produkMasukId, setProdukMasukId] = useState<number | undefined>(undefined);
+  const [hapusTarget, setHapusTarget] = useState<Produk | null>(null);
 
   const produk = useAsync(() => api.get<Produk[]>("/admin/produk").then((h) => h.data), []);
   const barangMasuk = useAsync(() => api.get<BarangMasuk[]>("/admin/barang-masuk").then((h) => h.data), []);
@@ -50,10 +52,12 @@ export default function InventarisPage() {
     });
   }, [produk.data, cari, kategori, status]);
 
-  const hapus = async (item: Produk) => {
+  const hapus = async () => {
+    if (!hapusTarget) return;
     try {
-      await api.hapus<null>(`/admin/produk/${item.id}`);
+      await api.hapus<null>(`/admin/produk/${hapusTarget.id}`);
       tampilkan("Produk dihapus.");
+      setHapusTarget(null);
       produk.reload();
     } catch (error: unknown) {
       tampilkan(error instanceof Error ? error.message : "Gagal menghapus produk.", "galat");
@@ -207,7 +211,7 @@ export default function InventarisPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => hapus(item)}
+                      onClick={() => setHapusTarget(item)}
                       className="text-danger hover:opacity-80"
                     >
                       Hapus
@@ -265,6 +269,25 @@ export default function InventarisPage() {
           onTutup={() => setModalMasuk(false)}
           onSelesai={segarkan}
         />
+      ) : null}
+      {hapusTarget ? (
+        <Modal
+          buka
+          judul="Hapus produk?"
+          onTutup={() => setHapusTarget(null)}
+          aksi={
+            <>
+              <Button variant="secondary" onClick={() => setHapusTarget(null)}>
+                Batal
+              </Button>
+              <Button variant="danger" onClick={hapus}>
+                Hapus
+              </Button>
+            </>
+          }
+        >
+          {hapusTarget.nama} akan dihapus dari inventaris dan katalog.
+        </Modal>
       ) : null}
     </div>
   );

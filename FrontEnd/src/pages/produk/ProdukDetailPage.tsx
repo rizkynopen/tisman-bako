@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ProductCard } from "@/components/product/ProductCard";
 import { ProductImage } from "@/components/product/ProductImage";
 import { Badge, Chip } from "@/components/ui/Badge";
@@ -9,8 +9,11 @@ import { ErrorState, PageSkeleton } from "@/components/ui/State";
 import { useAsync } from "@/hooks/useAsync";
 import { useTambahKeranjang } from "@/hooks/useTambahKeranjang";
 import { api } from "@/lib/api";
+import { simpanBeliSekarang } from "@/lib/beliSekarang";
 import { rupiah } from "@/lib/format";
 import { FOTO_KATEGORI } from "@/lib/konstanta";
+import { useAuth } from "@/context/AuthContext";
+import { useToast } from "@/components/ui/Toast";
 import type { Produk } from "@/types/models";
 
 /** Komponen pelengkap opsional (data demo, belum dari endpoint rekomendasi). */
@@ -22,6 +25,9 @@ const PELENGKAP = [
 export function ProdukDetailPage() {
   const { id } = useParams<{ id: string }>();
   const tambahKeKeranjang = useTambahKeranjang();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { tampilkan } = useToast();
 
   const { data, loading, error, reload } = useAsync(async () => {
     const utama = await api.get<Produk>(`/produk/${id ?? ""}`);
@@ -94,6 +100,39 @@ export function ProdukDetailPage() {
     setPelengkap((daftar) =>
       daftar.includes(nama) ? daftar.filter((n) => n !== nama) : [...daftar, nama],
     );
+  };
+
+  /** Guard yang sama dengan "+ Keranjang": guest ke login, admin ditolak (R22). */
+  const bolehBelanja = (): boolean => {
+    if (!user) {
+      tampilkan("Silakan masuk sebagai Pembeli untuk berbelanja.", "info");
+      navigate("/masuk");
+      return false;
+    }
+    if (user.role !== "pembeli") {
+      tampilkan("Akun administrator tidak dapat berbelanja.", "galat");
+      return false;
+    }
+    return true;
+  };
+
+  /** UC-13: langsung checkout tanpa menyentuh keranjang. */
+  const beliSekarang = () => {
+    if (habis || !bolehBelanja()) return;
+    simpanBeliSekarang([
+      {
+        kunci: `${produk.id}-${varian?.id ?? 0}`,
+        produk_id: produk.id,
+        nama: produk.nama,
+        ukuran: produk.ukuran,
+        varian: varian ? `${varian.berat} · ${varian.rasa}` : null,
+        harga,
+        qty,
+        stok,
+        foto: produk.foto,
+      },
+    ]);
+    navigate("/beli-sekarang");
   };
 
   return (
@@ -194,11 +233,7 @@ export function ProdukDetailPage() {
 
           <div className="flex flex-wrap items-center gap-3 border-t border-border-soft pt-4">
             <QtyStepper nilai={qty} max={Math.max(1, stok)} onChange={setQty} />
-            <Button
-              className="h-11 min-w-[140px] flex-1"
-              disabled={habis}
-              onClick={() => tambahKeKeranjang(produk, varian)}
-            >
+            <Button className="h-11 min-w-[140px] flex-1" disabled={habis} onClick={beliSekarang}>
               Beli Sekarang
             </Button>
             <Button

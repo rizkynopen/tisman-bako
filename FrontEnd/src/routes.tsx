@@ -1,11 +1,12 @@
 import { lazy } from "react";
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 import { Layout } from "@/components/layout/Layout";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { RequireGuest, RequireRole } from "@/components/RouteGuard";
 import { BerandaPage } from "@/pages/beranda/BerandaPage";
 import { KatalogPage } from "@/pages/katalog/KatalogPage";
 import { ProdukDetailPage } from "@/pages/produk/ProdukDetailPage";
+import { PaketDetailPage } from "@/pages/paket/PaketDetailPage";
 import { MasukPage } from "@/pages/auth/MasukPage";
 import { DaftarPage } from "@/pages/auth/DaftarPage";
 import { LupaPage } from "@/pages/auth/LupaPage";
@@ -36,6 +37,7 @@ export const router = createBrowserRouter([
       { index: true, element: <BerandaPage /> },
       { path: "katalog", element: <KatalogPage /> },
       { path: "produk/:id", element: <ProdukDetailPage /> },
+      { path: "paket/:id", element: <PaketDetailPage /> },
 
       {
         element: <RequireGuest />,
@@ -43,6 +45,7 @@ export const router = createBrowserRouter([
           { path: "masuk", element: <MasukPage /> },
           { path: "daftar", element: <DaftarPage /> },
           { path: "lupa", element: <LupaPage /> },
+          { path: "lupa/:langkah", element: <LupaPage /> },
         ],
       },
 
@@ -51,11 +54,14 @@ export const router = createBrowserRouter([
         children: [
           { path: "keranjang", element: <KeranjangPage /> },
           { path: "checkout", element: <CheckoutPage /> },
+          { path: "beli-sekarang", element: <CheckoutPage langsung /> },
           { path: "bayar/:kode", element: <PembayaranPage /> },
           { path: "pesanan", element: <PesananPage /> },
           { path: "pesanan/:kode", element: <DetailPesananPage /> },
           { path: "alamat", element: <AlamatPage /> },
           { path: "profil", element: <ProfilPage /> },
+          /* Alias sesuai usulan rute Figma §6 */
+          { path: "akun", element: <Navigate to="/profil" replace /> },
         ],
       },
 

@@ -11,8 +11,8 @@ const NAVIGASI = [
 
 export function Footer() {
   return (
-    <footer className="mt-16 border-t border-border-soft bg-bg-deep">
-      <div className="container-page grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1fr]">
+    <footer className="mt-16 bg-surface">
+      <div className="container-page grid gap-8 py-13 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1fr]">
         <div className="flex flex-col gap-3">
           <Logo />
           <p className="max-w-[230px] text-[13px] leading-relaxed text-muted">
@@ -54,7 +54,7 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="border-t border-border-soft">
+      <div className="border-t border-border/60">
         <div className="container-page py-5">
           <p className="text-[11px] leading-relaxed text-muted/70">
             Prototype UI Tisman Bako. Produk, harga, stok, akun, dan informasi toko adalah data demo; belum

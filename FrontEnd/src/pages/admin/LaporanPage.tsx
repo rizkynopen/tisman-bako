@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { DemoBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 import { ErrorState, PageSkeleton } from "@/components/ui/State";
-import { useToast } from "@/components/ui/Toast";
 import { useAsync } from "@/hooks/useAsync";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -37,11 +37,11 @@ function ringkasNilai(nilai: number): string {
 }
 
 export default function LaporanPage() {
-  const { tampilkan } = useToast();
   const [tab, setTab] = useState<KunciTab>("mutasi");
   const [dari, setDari] = useState("2026-11-01");
   const [sampai, setSampai] = useState("2026-11-30");
   const [kategori, setKategori] = useState("");
+  const [dialogEkspor, setDialogEkspor] = useState<"pdf" | "excel" | null>(null);
 
   const { data, loading, error, reload } = useAsync<{ mutasi: LaporanMutasi } | { omset: LaporanOmset }>(
     async () => {
@@ -57,8 +57,10 @@ export default function LaporanPage() {
     [tab, dari, sampai, kategori],
   );
 
-  const ekspor = (jenis: "pdf" | "excel") =>
-    tampilkan(`Ekspor ${jenis === "pdf" ? "PDF" : "Excel"} disiapkan (demo, tanpa file).`, "info");
+  const ekspor = (jenis: "pdf" | "excel") => setDialogEkspor(jenis);
+
+  const jumlahBaris = data ? ("omset" in data ? data.omset.bulan.length : data.mutasi.baris.length) : 0;
+  const namaBerkas = `Laporan_${tab === "omset" ? "Omset" : "Mutasi"}_${dari}_sd_${sampai}.${dialogEkspor === "excel" ? "xlsx" : "pdf"}`;
 
   return (
     <div className="flex flex-col gap-5">
@@ -321,6 +323,16 @@ export default function LaporanPage() {
           </p>
         </>
       ) : null}
+
+      <Modal
+        buka={dialogEkspor !== null}
+        judul={`Simulasi ekspor ${dialogEkspor === "excel" ? "Excel" : "PDF"}`}
+        onTutup={() => setDialogEkspor(null)}
+        aksi={<Button onClick={() => setDialogEkspor(null)}>Mengerti</Button>}
+      >
+        File {namaBerkas} berisi {jumlahBaris} baris. Pada prototype ini berkas tidak benar-benar diunduh; fungsi
+        ekspor akan dihubungkan saat pengembangan sistem.
+      </Modal>
     </div>
   );
 }

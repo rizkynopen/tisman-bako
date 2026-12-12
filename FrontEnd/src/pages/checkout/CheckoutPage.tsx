@@ -3,12 +3,15 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { ProductImage } from "@/components/product/ProductImage";
 import { Button } from "@/components/ui/Button";
 import { Steps } from "@/components/ui/Steps";
+import { Modal } from "@/components/ui/Modal";
+import { useAsync } from "@/hooks/useAsync";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { api } from "@/lib/api";
+import { bacaBeliSekarang, hapusBeliSekarang } from "@/lib/beliSekarang";
 import { rupiah } from "@/lib/format";
-import type { BarisCheckout, Kurir } from "@/types/models";
+import type { Alamat, BarisCheckout, Kurir } from "@/types/models";
 import { cn } from "@/lib/cn";
 
 const PILIHAN_KURIR: { nama: Kurir; estimasi: string }[] = [
@@ -21,28 +24,37 @@ function ongkirLokal(kurir: Kurir): number {
   return kurir === "J&T Reguler" ? 10000 : 12000;
 }
 
-export default function CheckoutPage() {
+export default function CheckoutPage({ langsung = false }: { langsung?: boolean }) {
   const { user } = useAuth();
   const { item, kosongkan } = useCart();
   const navigate = useNavigate();
   const { tampilkan } = useToast();
+  const [itemLangsung] = useState(() => (langsung ? bacaBeliSekarang() : []));
+  const itemAktif = langsung ? itemLangsung : item;
 
   const [kurir, setKurir] = useState<Kurir>("J&T Reguler");
   const [setuju, setSetuju] = useState(false);
   const [mengirim, setMengirim] = useState(false);
+  const [dialogAlamat, setDialogAlamat] = useState(false);
+  const [alamatDipilih, setAlamatDipilih] = useState<string | null>(null);
 
-  if (item.length === 0) return <Navigate to="/keranjang" replace />;
+  const daftarAlamat = useAsync(
+    () => api.get<Alamat[]>("/alamat").then((hasil) => hasil.data),
+    [],
+  );
 
-  const subtotal = item.reduce((n, i) => n + i.harga * i.qty, 0);
+  if (itemAktif.length === 0) return <Navigate to={langsung ? "/katalog" : "/keranjang"} replace />;
+
+  const subtotal = itemAktif.reduce((n, i) => n + i.harga * i.qty, 0);
   const ongkir = ongkirLokal(kurir);
   const total = subtotal + ongkir;
-  const alamat = user?.alamat_utama ?? "";
+  const alamat = alamatDipilih ?? user?.alamat_utama ?? "";
 
   const buatPesanan = async () => {
     if (!setuju) return;
     setMengirim(true);
     try {
-      const baris: BarisCheckout[] = item.map((i) => ({
+      const baris: BarisCheckout[] = itemAktif.map((i) => ({
         produk_id: i.produk_id,
         varian_id: null,
         qty: i.qty,
@@ -54,7 +66,8 @@ export default function CheckoutPage() {
         kode_pos: "28111",
         setuju_tnc: setuju,
       });
-      kosongkan();
+      if (langsung) hapusBeliSekarang();
+      else kosongkan();
       navigate(`/bayar/${data.kode}`, { replace: true });
     } catch (error: unknown) {
       tampilkan(error instanceof Error ? error.message : "Gagal membuat pesanan.", "galat");
@@ -106,16 +119,17 @@ export default function CheckoutPage() {
             <div className="mt-3 flex flex-wrap gap-2">
               <Link
                 to="/alamat"
-                className="flex h-9 items-center justify-center rounded-full border border-border px-4 text-[13px] font-semibold text-text transition-colors duration-[120ms] hover:border-accent/50 hover:bg-surface-2"
+                className="flex h-9 items-center justify-center rounded-full border-[1.5px] border-accent px-4 text-[13px] font-semibold text-accent transition-colors duration-[120ms] hover:bg-accent/10"
               >
                 + Tambah alamat baru
               </Link>
-              <Link
-                to="/alamat"
-                className="flex h-9 items-center justify-center rounded-full border border-border px-4 text-[13px] font-semibold text-text transition-colors duration-[120ms] hover:border-accent/50 hover:bg-surface-2"
+              <button
+                type="button"
+                onClick={() => setDialogAlamat(true)}
+                className="flex h-9 items-center justify-center rounded-full border-[1.5px] border-accent px-4 text-[13px] font-semibold text-accent transition-colors duration-[120ms] hover:bg-accent/10"
               >
                 Pilih alamat lain
-              </Link>
+              </button>
             </div>
           </div>
 
@@ -189,7 +203,7 @@ export default function CheckoutPage() {
           <h2 className="font-display text-[17px] font-bold">Ringkasan pesanan</h2>
 
           <div className="mt-4 flex flex-col gap-3">
-            {item.map((i) => (
+            {itemAktif.map((i) => (
               <div key={i.kunci} className="flex items-center gap-3">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-surface-2 p-1">
                   <ProductImage src={i.foto} alt="" />
@@ -237,6 +251,44 @@ export default function CheckoutPage() {
           ) : null}
         </aside>
       </div>
+
+      <Modal
+        buka={dialogAlamat}
+        judul="Pilih alamat"
+        onTutup={() => setDialogAlamat(false)}
+        aksi={
+          <Button variant="secondary" onClick={() => setDialogAlamat(false)}>
+            Tutup
+          </Button>
+        }
+      >
+        <div className="flex flex-col gap-2">
+          {(daftarAlamat.data ?? []).map((a) => {
+            const teks = `${a.alamat_lengkap}, ${a.kota} ${a.kode_pos}`;
+            return (
+              <label
+                key={a.id}
+                className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface-2 px-3 py-3"
+              >
+                <input
+                  type="radio"
+                  name="alamat-checkout"
+                  checked={alamat === teks}
+                  onChange={() => setAlamatDipilih(teks)}
+                  className="mt-1 size-4 accent-accent"
+                />
+                <span className="flex flex-col">
+                  <span className="text-[14px] font-semibold text-text">
+                    {a.nama_penerima}
+                    {a.is_utama ? <span className="ml-2 text-[11px] font-medium text-ok">· Alamat Utama</span> : null}
+                  </span>
+                  <span className="text-[12.5px] text-muted">{teks}</span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </Modal>
     </section>
   );
 }

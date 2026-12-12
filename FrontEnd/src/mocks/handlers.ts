@@ -258,6 +258,17 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     return { status: 200, body: { ok: true, data: null, message: "Password berhasil diperbarui." } };
   }
 
+  /* ---------------- Paket (publik) ---------------- */
+  if (method === "GET" && jalur === "/paket") {
+    return sukses(PAKET);
+  }
+
+  const detailPaket = /^\/paket\/(\d+)$/.exec(jalur);
+  if (method === "GET" && detailPaket) {
+    const paket = PAKET.find((p) => p.id === Number(detailPaket[1]));
+    return paket ? sukses(paket) : gagal(404, "Paket tidak ditemukan.");
+  }
+
   /* ---------------- Admin ---------------- */
   if (method === "GET" && jalur === "/admin/dashboard") {
     const barang = PRODUK.filter((p) => p.kategori !== "Paket");

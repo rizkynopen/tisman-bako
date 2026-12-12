@@ -6,7 +6,7 @@ export function Carousel({ children, className }: { children: ReactNode; classNa
   return (
     <div
       className={cn(
-        "no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0",
+        "no-scrollbar -mx-4 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0",
         className,
       )}
     >
@@ -16,5 +16,5 @@ export function Carousel({ children, className }: { children: ReactNode; classNa
 }
 
 export function CarouselItem({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("w-[210px] shrink-0 snap-start", className)}>{children}</div>;
+  return <div className={cn("w-[250px] shrink-0 snap-start", className)}>{children}</div>;
 }
