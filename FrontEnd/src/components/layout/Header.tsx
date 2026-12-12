@@ -107,18 +107,34 @@ export function Header() {
                   {alamatPendek}
                 </span>
               </span>
-              <Link
-                to="/profil"
-                className="hidden items-center gap-2 rounded-full pr-1 lg:flex"
-                aria-label="Buka profil"
-              >
-                <span className="grid size-8 place-items-center rounded-full bg-accent text-[12px] font-bold text-bg">
-                  {inisial}
-                </span>
-                <span className="text-[13px] text-muted">
-                  Halo, <span className="text-text">{namaDepan}</span>
-                </span>
-              </Link>
+              <details className="relative hidden lg:block">
+                <summary
+                  aria-label="Menu akun"
+                  className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-full pr-1 [&::-webkit-details-marker]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+                >
+                  <span className="grid size-8 place-items-center rounded-full bg-accent text-[12px] font-bold text-on-accent">
+                    {inisial}
+                  </span>
+                  <span className="text-[13px] text-muted">
+                    Halo, <span className="text-text">{namaDepan}</span>
+                  </span>
+                </summary>
+                <div className="absolute right-0 top-[46px] z-50 w-44 rounded-xl border border-border bg-surface p-1 shadow-card">
+                  <Link
+                    to="/profil"
+                    className="block rounded-lg px-3 py-2 text-[13px] text-text transition-colors duration-[120ms] hover:bg-surface-2"
+                  >
+                    Profil Saya
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={onKeluar}
+                    className="block w-full rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-danger transition-colors duration-[120ms] hover:bg-surface-2"
+                  >
+                    Keluar
+                  </button>
+                </div>
+              </details>
             </>
           ) : null}
 

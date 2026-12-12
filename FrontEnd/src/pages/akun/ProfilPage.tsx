@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { AkunTabs } from "@/components/layout/AkunTabs";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -8,8 +9,9 @@ import { api } from "@/lib/api";
 import type { User } from "@/types/models";
 
 export function ProfilPage() {
-  const { user, perbaruiPengguna } = useAuth();
+  const { user, perbaruiPengguna, keluar } = useAuth();
   const { tampilkan } = useToast();
+  const navigate = useNavigate();
 
   const [nama, setNama] = useState(user?.nama ?? "");
   const [noHp, setNoHp] = useState(user?.no_hp ?? "");
@@ -79,6 +81,20 @@ export function ProfilPage() {
 
         <Button className="mt-3 w-full" bentuk="kotak" ukuran="lg" disabled={mengirim} onClick={simpan}>
           {mengirim ? "Menyimpan…" : "Simpan profil"}
+        </Button>
+
+        <Button
+          variant="secondary"
+          className="mt-2 w-full"
+          bentuk="kotak"
+          ukuran="lg"
+          onClick={() => {
+            keluar();
+            tampilkan("Anda telah keluar.", "info");
+            navigate("/");
+          }}
+        >
+          Keluar dari akun
         </Button>
       </div>
     </section>
