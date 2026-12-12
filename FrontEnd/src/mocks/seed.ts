@@ -1,5 +1,5 @@
 import { FOTO_KATEGORI } from "@/lib/konstanta";
-import type { Kategori, Paket, Produk, Role, StatusStok } from "@/types/models";
+import type { Alamat, Kategori, Paket, Produk, Role, StatusStok } from "@/types/models";
 
 /** Ambang D5 — hanya untuk data mock; backend tetap otoritas. */
 function status(stok: number): StatusStok {
@@ -206,5 +206,31 @@ export const AKUN: AkunMock[] = [
     password: "Admin123",
     role: "admin",
     alamat_utama: null,
+  },
+];
+
+/** Alamat demo milik Budi (skenario: Merdeka No. 12 + Sudirman No. 45). */
+export const ALAMAT: Alamat[] = [
+  {
+    id: 1,
+    user_id: 1,
+    label: null,
+    nama_penerima: "Budi Santoso",
+    no_hp: "081234567890",
+    alamat_lengkap: "Jalan Merdeka No. 12",
+    kota: "Pekanbaru",
+    kode_pos: "28111",
+    is_utama: true,
+  },
+  {
+    id: 2,
+    user_id: 1,
+    label: "Alamat Kantor",
+    nama_penerima: "Budi Santoso",
+    no_hp: "081234567890",
+    alamat_lengkap: "Jalan Sudirman No. 45",
+    kota: "Pekanbaru",
+    kode_pos: "28111",
+    is_utama: false,
   },
 ];

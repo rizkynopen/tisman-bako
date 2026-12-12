@@ -9,7 +9,11 @@ import { MasukPage } from "@/pages/auth/MasukPage";
 import { DaftarPage } from "@/pages/auth/DaftarPage";
 import { LupaPage } from "@/pages/auth/LupaPage";
 import { KeranjangPage } from "@/pages/keranjang/KeranjangPage";
-import { NotFoundPage, PlaceholderPage } from "@/pages/PlaceholderPage";
+import { PesananPage } from "@/pages/pesanan/PesananPage";
+import { DetailPesananPage } from "@/pages/pesanan/DetailPesananPage";
+import { ProfilPage } from "@/pages/akun/ProfilPage";
+import { AlamatPage } from "@/pages/akun/AlamatPage";
+import { NotFoundPage } from "@/pages/PlaceholderPage";
 
 /* Halaman berat dimuat lazy → tidak ikut bundle awal (NFR-06). */
 const AdminPage = lazy(() => import("@/pages/admin/AdminPage"));
@@ -40,36 +44,10 @@ export const router = createBrowserRouter([
           { path: "keranjang", element: <KeranjangPage /> },
           { path: "checkout", element: <CheckoutPage /> },
           { path: "bayar/:kode", element: <PembayaranPage /> },
-          {
-            path: "pesanan",
-            element: (
-              <PlaceholderPage
-                judul="Pesanan saya"
-                ringkas="Riwayat pesanan beserta status, nomor resi, dan tombol konfirmasi terima."
-                catatan="Dikerjakan pada Fase 5: filter status, detail pesanan, konfirmasi terima, auto-selesai 7 hari."
-              />
-            ),
-          },
-          {
-            path: "pesanan/:kode",
-            element: (
-              <PlaceholderPage
-                judul="Detail pesanan"
-                ringkas="Rincian item, alamat pengiriman, kurir, dan status pembayaran."
-                catatan="Dikerjakan pada Fase 5."
-              />
-            ),
-          },
-          {
-            path: "profil",
-            element: (
-              <PlaceholderPage
-                judul="Profil & alamat"
-                ringkas="Ubah nama dan nomor HP, serta kelola daftar alamat pengiriman."
-                catatan="Dikerjakan pada Fase 5: termasuk penolakan hapus alamat utama tunggal (R12)."
-              />
-            ),
-          },
+          { path: "pesanan", element: <PesananPage /> },
+          { path: "pesanan/:kode", element: <DetailPesananPage /> },
+          { path: "alamat", element: <AlamatPage /> },
+          { path: "profil", element: <ProfilPage /> },
         ],
       },
 

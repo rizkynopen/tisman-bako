@@ -149,3 +149,15 @@ export interface InstruksiPembayaran {
   batas_bayar_at: string;
   status: StatusPesanan;
 }
+
+export interface Alamat {
+  id: number;
+  user_id: number;
+  label: string | null;
+  nama_penerima: string;
+  no_hp: string;
+  alamat_lengkap: string;
+  kota: string;
+  kode_pos: string;
+  is_utama: boolean;
+}

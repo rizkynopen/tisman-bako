@@ -1,6 +1,7 @@
-import { AKUN, PAKET, PRODUK } from "@/mocks/seed";
+import { AKUN, ALAMAT, PAKET, PRODUK } from "@/mocks/seed";
 import type { Meta } from "@/types/api";
 import type {
+  Alamat,
   BarisCheckout,
   Beranda,
   InstruksiPembayaran,
@@ -36,11 +37,36 @@ function gagal(status: number, message: string): HasilMock {
 /** Akun bisa bertambah lewat registrasi di mode mock. */
 const akun: typeof AKUN = [...AKUN];
 
+/** Alamat milik pengguna (bisa bertambah lewat modal "Tambah alamat baru"). */
+const alamatTersimpan: Alamat[] = [...ALAMAT];
+
 /** Email yang terakhir minta OTP — untuk memeriksa "password baru ≠ password lama". */
 let emailOtpTerakhir: string | null = null;
 
 /** Pesanan demo + pesanan yang dibuat selama sesi mock berjalan. */
 const pesananTersimpan: Pesanan[] = [
+  {
+    kode: "TRX-2026001",
+    status: "Dalam Pengiriman",
+    kurir: "JNE Reguler",
+    ongkir: 10000,
+    subtotal: 90000,
+    total: 100000,
+    alamat: "Jalan Merdeka No. 12, Pekanbaru",
+    dibuat_at: "2026-11-10T09:00:00+07:00",
+    batas_bayar_at: "2026-11-10T09:15:00+07:00",
+    nomor_resi: "JNE-998123",
+    item: [
+      {
+        nama: "Tembakau Racik Original",
+        ukuran: "50g",
+        varian: "50g · Original",
+        harga: 45000,
+        qty: 2,
+        foto: "/img/kategori/tembakau.svg",
+      },
+    ],
+  },
   {
     kode: "TRX-2026003",
     status: "Menunggu Pembayaran",
@@ -257,6 +283,83 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     return { status: 200, body: { ok: true, data: null, message: "Password berhasil diperbarui." } };
   }
 
+  /* ---------------- Profil & alamat ---------------- */
+  if (method === "PATCH" && jalur === "/profil") {
+    const nama = String(muatan.nama ?? "").trim();
+    const noHp = String(muatan.no_hp ?? "").trim();
+    if (!nama || !noHp) return gagal(422, "Nama dan nomor HP wajib diisi.");
+    if (!POLA_HP.test(noHp)) return gagal(422, "Nomor HP tidak valid");
+    const pengguna = akun[0];
+    pengguna.nama = nama;
+    pengguna.no_hp = noHp;
+    return sukses(tanpaPassword(pengguna));
+  }
+
+  if (method === "GET" && jalur === "/alamat") {
+    return sukses(alamatTersimpan);
+  }
+
+  if (method === "POST" && jalur === "/alamat") {
+    const namaPenerima = String(muatan.nama_penerima ?? "").trim();
+    const noHp = String(muatan.no_hp ?? "").trim();
+    const alamatLengkap = String(muatan.alamat_lengkap ?? "").trim();
+    const kota = String(muatan.kota ?? "").trim();
+    const kodePos = String(muatan.kode_pos ?? "").trim();
+
+    if (!namaPenerima || !noHp || !alamatLengkap || !kota || !kodePos) {
+      return gagal(422, "Data tidak lengkap atau email sudah terdaftar.");
+    }
+    if (!POLA_HP.test(noHp)) return gagal(422, "Nomor HP tidak valid");
+
+    const baru: Alamat = {
+      id: Math.max(0, ...alamatTersimpan.map((a) => a.id)) + 1,
+      user_id: 1,
+      label: (muatan.label as string | undefined) ?? null,
+      nama_penerima: namaPenerima,
+      no_hp: noHp,
+      alamat_lengkap: alamatLengkap,
+      kota,
+      kode_pos: kodePos,
+      is_utama: muatan.jadikan_utama === true,
+    };
+    if (baru.is_utama) alamatTersimpan.forEach((a) => (a.is_utama = false));
+    alamatTersimpan.push(baru);
+    return sukses(baru);
+  }
+
+  const alamatId = /^\/alamat\/(\d+)$/.exec(jalur);
+  if (alamatId) {
+    const indeksAlamat = alamatTersimpan.findIndex((a) => a.id === Number(alamatId[1]));
+    if (indeksAlamat < 0) return gagal(404, "Alamat tidak ditemukan.");
+
+    if (method === "PATCH") {
+      const lama = alamatTersimpan[indeksAlamat];
+      const diperbarui: Alamat = {
+        ...lama,
+        nama_penerima: String(muatan.nama_penerima ?? lama.nama_penerima).trim(),
+        no_hp: String(muatan.no_hp ?? lama.no_hp).trim(),
+        alamat_lengkap: String(muatan.alamat_lengkap ?? lama.alamat_lengkap).trim(),
+        kota: String(muatan.kota ?? lama.kota).trim(),
+        kode_pos: String(muatan.kode_pos ?? lama.kode_pos).trim(),
+        is_utama: muatan.jadikan_utama === true ? true : lama.is_utama,
+      };
+      if (diperbarui.is_utama) alamatTersimpan.forEach((a) => (a.is_utama = false));
+      alamatTersimpan[indeksAlamat] = diperbarui;
+      return sukses(diperbarui);
+    }
+
+    if (method === "DELETE") {
+      // R12: alamat utama tunggal tidak boleh dihapus.
+      if (alamatTersimpan[indeksAlamat].is_utama && alamatTersimpan.length === 1) {
+        return gagal(409, "Alamat utama tidak dapat dihapus tanpa alamat pengganti.");
+      }
+      const dihapusUtama = alamatTersimpan[indeksAlamat].is_utama;
+      alamatTersimpan.splice(indeksAlamat, 1);
+      if (dihapusUtama && alamatTersimpan.length > 0) alamatTersimpan[0].is_utama = true;
+      return { status: 200, body: { ok: true, data: null, message: "Alamat dihapus." } };
+    }
+  }
+
   /* ---------------- Checkout & pembayaran ---------------- */
   if (method === "POST" && jalur === "/checkout/ringkasan") {
     const baris = (muatan.items ?? []) as BarisCheckout[];
@@ -350,6 +453,17 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
 
   if (method === "GET" && jalur === "/pesanan") {
     return sukses(pesananTersimpan);
+  }
+
+  const terimaPesanan = /^\/pesanan\/([A-Z0-9-]+)\/terima$/.exec(jalur);
+  if (method === "POST" && terimaPesanan) {
+    const pesanan = pesananTersimpan.find((p) => p.kode === terimaPesanan[1]);
+    if (!pesanan) return gagal(404, "Pesanan tidak ditemukan.");
+    if (pesanan.status !== "Dalam Pengiriman") {
+      return gagal(409, "Pesanan belum dalam pengiriman.");
+    }
+    pesanan.status = "Selesai";
+    return { status: 200, body: { ok: true, data: null, message: "Pesanan ditandai selesai." } };
   }
 
   const detailPesanan = /^\/pesanan\/([A-Z0-9-]+)$/.exec(jalur);

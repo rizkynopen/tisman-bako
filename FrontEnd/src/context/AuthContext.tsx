@@ -7,6 +7,8 @@ interface AuthApi {
   user: User | null;
   masuk: (identitas: string, password: string) => Promise<User>;
   keluar: () => void;
+  /** Menyimpan perubahan profil (nama / no HP) ke sesi lokal. */
+  perbaruiPengguna: (pengguna: User) => void;
 }
 
 const AuthContext = createContext<AuthApi | null>(null);
@@ -35,7 +37,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
-  const nilai = useMemo<AuthApi>(() => ({ user, masuk, keluar }), [user, masuk, keluar]);
+  const perbaruiPengguna = useCallback((pengguna: User) => {
+    localStorage.setItem(KUNCI_SESI, JSON.stringify(pengguna));
+    setUser(pengguna);
+  }, []);
+
+  const nilai = useMemo<AuthApi>(
+    () => ({ user, masuk, keluar, perbaruiPengguna }),
+    [user, masuk, keluar, perbaruiPengguna],
+  );
 
   return <AuthContext.Provider value={nilai}>{children}</AuthContext.Provider>;
 }

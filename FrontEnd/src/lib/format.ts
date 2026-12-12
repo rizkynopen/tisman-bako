@@ -18,6 +18,17 @@ export function rupiah(nilai: number): string {
   return `Rp${angkaFormatter.format(nilai)}`;
 }
 
+const tanggalPendekFormatter = new Intl.DateTimeFormat("id-ID", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  timeZone: "Asia/Jakarta",
+});
+
+export function tanggalPendek(iso: string): string {
+  return tanggalPendekFormatter.format(new Date(iso));
+}
+
 export function tanggal(iso: string): string {
   return tanggalFormatter.format(new Date(iso));
 }
