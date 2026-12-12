@@ -1,0 +1,27 @@
+# dependensi
+node_modules/
+.pnpm-store/
+
+# build
+dist/
+dist-ssr/
+*.local
+
+# cache & log
+.npm-cache/
+*.log
+npm-debug.log*
+
+# editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+
+# env
+.env
+.env.*
+!.env.example
+
+# os
+Thumbs.db
