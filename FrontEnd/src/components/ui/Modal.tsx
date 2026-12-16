@@ -32,7 +32,7 @@ export function Modal({
   if (!buka) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 grid place-items-center px-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6">
       <button
         type="button"
         aria-label="Tutup dialog"
@@ -43,11 +43,16 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={judul}
-        className="relative w-full max-w-[518px] rounded-2xl border border-border bg-surface p-6 shadow-card"
+        className="relative flex max-h-[calc(100dvh-3rem)] w-full max-w-[518px] flex-col rounded-2xl border border-border bg-surface shadow-card"
       >
-        <h2 className="font-display text-[15px] font-bold text-text">{judul}</h2>
-        <div className="mt-2 text-[14px] leading-relaxed text-muted">{children}</div>
-        {aksi ? <div className="mt-5 flex flex-wrap gap-3">{aksi}</div> : null}
+        <h2 className="shrink-0 px-6 pt-6 font-display text-[15px] font-bold text-text">{judul}</h2>
+        <div
+          data-modal-scroll
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-2 text-[14px] leading-relaxed text-muted"
+        >
+          {children}
+        </div>
+        {aksi ? <div className="flex shrink-0 flex-wrap gap-3 px-6 pb-6 pt-3">{aksi}</div> : null}
       </div>
     </div>,
     document.body,
