@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { Logo } from "@/components/layout/Logo";
-import { DemoBadge } from "@/components/ui/Badge";
 
 const NAVIGASI = [
   { to: "/", label: "Beranda" },
@@ -36,20 +35,20 @@ export function Footer() {
         <div className="flex flex-col gap-2.5">
           <h2 className="text-[13px] font-semibold text-text">Informasi Toko</h2>
           <p className="flex items-center gap-2 text-[13px] text-muted">
-            Alamat toko <DemoBadge />
+            Toko Tisman Tasar, Jl. Sembilang No.184A, Kelurahan Lembah Sari, Rumbai Pesisir, Pekanbaru City, Riau 28261
           </p>
           <p className="flex items-center gap-2 text-[13px] text-muted">
-            Jam operasional <DemoBadge />
+            08.00 - 22.00 WIB, Senin - Minggu
           </p>
         </div>
 
         <div className="flex flex-col gap-2.5">
           <h2 className="text-[13px] font-semibold text-text">Kontak</h2>
           <p className="flex items-center gap-2 text-[13px] text-muted">
-            WhatsApp <DemoBadge />
+            WhatsApp: +62 896-7215-6947
           </p>
           <p className="flex items-center gap-2 text-[13px] text-muted">
-            Email <DemoBadge />
+            Instagram: @tismantobak
           </p>
         </div>
       </div>

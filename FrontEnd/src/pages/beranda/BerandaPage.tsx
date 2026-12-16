@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Carousel, CarouselItem } from "@/components/product/Carousel";
 import { CategoryCard, ProductCard } from "@/components/product/ProductCard";
-import { DemoBadge } from "@/components/ui/Badge";
 import { Button, LinkButton } from "@/components/ui/Button";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/ui/State";
 import { useAsync } from "@/hooks/useAsync";
@@ -295,15 +294,19 @@ export function BerandaPage() {
             </div>
             <div className="rounded-2xl border border-border bg-surface p-[22px]">
               <h3 className="flex items-center gap-2 font-display text-[16px] font-bold">
-                Alamat toko <DemoBadge />
+                Alamat toko
               </h3>
-              <p className="mt-1.5 text-[14px] leading-relaxed text-muted">Alamat asli toko belum diisi.</p>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-muted">
+                Toko Tisman Tasar, Jl. Sembilang No.184A, Kelurahan Lembah Sari, Rumbai Pesisir, Pekanbaru City, Riau 28261
+              </p>
             </div>
             <div className="rounded-2xl border border-border bg-surface p-[22px]">
               <h3 className="flex items-center gap-2 font-display text-[16px] font-bold">
-                Jam operasional <DemoBadge />
+                Jam operasional
               </h3>
-              <p className="mt-1.5 text-[14px] leading-relaxed text-muted">Jam buka asli toko belum diisi.</p>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-muted">
+                08.00 - 22.00 WIB, Senin - Minggu
+              </p>
             </div>
           </div>
         </div>
