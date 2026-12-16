@@ -122,9 +122,17 @@ export function Header() {
                 <div className="absolute right-0 top-[46px] z-50 w-44 rounded-xl border border-border bg-surface p-1 shadow-card">
                   <Link
                     to="/profil"
+                    onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")}
                     className="block rounded-lg px-3 py-2 text-[13px] text-text transition-colors duration-[120ms] hover:bg-surface-2"
                   >
                     Profil Saya
+                  </Link>
+                  <Link
+                    to="/pesanan"
+                    onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")}
+                    className="block rounded-lg px-3 py-2 text-[13px] text-text transition-colors duration-[120ms] hover:bg-surface-2"
+                  >
+                    Pesanan Saya
                   </Link>
                   <button
                     type="button"
@@ -219,9 +227,21 @@ export function Header() {
             ))}
             <div className="mt-2 flex flex-col gap-2 border-t border-border-soft pt-3">
               {user ? (
-                <Button variant="secondary" onClick={onKeluar}>
-                  Keluar ({user.nama})
-                </Button>
+                <>
+                  {user.role === "pembeli" ? (
+                    <>
+                      <NavLink to="/profil" className={kelasNav}>
+                        Profil Saya
+                      </NavLink>
+                      <NavLink to="/pesanan" className={kelasNav}>
+                        Pesanan Saya
+                      </NavLink>
+                    </>
+                  ) : null}
+                  <Button variant="secondary" onClick={onKeluar}>
+                    Keluar ({user.nama})
+                  </Button>
+                </>
               ) : (
                 <>
                   <LinkButton to="/masuk" variant="secondary">
