@@ -35,3 +35,10 @@ BackEnd/uploads/
 
 # referensi desain (ekstraksi zip prototype)
 .design-ref/
+
+# dokumen analisis & skema database hanya disimpan di laptop, tidak di-push
+/Database/
+/DESIGN-SYSTEM.md
+/Pembagian-Kerja-FE-BE-DB.md
+/Rencana-Frontend.md
+/Spesifikasi-Teknis-Final.md
