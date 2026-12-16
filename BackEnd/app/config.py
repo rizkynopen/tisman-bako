@@ -30,8 +30,9 @@ DB_IDLE_CHECK_SECONDS = float(os.getenv("DB_IDLE_CHECK_SECONDS", "45"))
 # Cache untuk endpoint publik (beranda/katalog/paket); dibuang setiap data berubah.
 PUBLIC_CACHE_TTL = float(os.getenv("PUBLIC_CACHE_TTL", "60"))
 
-# OTP mode dev: kode tetap, dicetak ke log. Pada tahap ini email belum terhubung.
-OTP_DEV_CODE = os.getenv("OTP_DEV_CODE", "123456")
+# Opsional: paksa kode OTP tertentu untuk pengujian. Kosong = kode acak 6 digit
+# (kode tetap dicetak ke log server selama pengiriman email belum dihubungkan).
+OTP_DEV_CODE = os.getenv("OTP_DEV_CODE", "")
 
 SECRET_KEY = os.getenv("SECRET_KEY", "tisman-bako-dev-secret-change-me")
 

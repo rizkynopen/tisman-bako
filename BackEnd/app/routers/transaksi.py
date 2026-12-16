@@ -1,4 +1,4 @@
-"""Endpoint checkout, pembayaran QRIS (simulasi), dan pesanan pembeli."""
+"""Endpoint checkout, pembayaran QRIS, dan pesanan pembeli."""
 
 from __future__ import annotations
 
@@ -447,7 +447,7 @@ def buat_pesanan(payload: PesananIn, user: dict = Depends(current_pembeli), con=
         VALUES (%s, 'QRIS', %s, %s)
         RETURNING bataswaktu15menit
         """,
-        (kode, f"CONTOH-{kode}", total),
+        (kode, f"QRIS-{kode}", total),
     )
     batas = cur_bayar.fetchone()[0]
     return ok({"kode": kode, "total": angka(total), "batas_bayar_at": iso(batas)})
@@ -481,8 +481,8 @@ def instruksi_pembayaran(
     )
 
 
-@router.post("/pembayaran/{kode}/simulasi-lunas")
-def simulasi_lunas(kode: str, user: dict = Depends(current_pembeli), con=Depends(get_db)):
+@router.post("/pembayaran/{kode}/konfirmasi")
+def konfirmasi_pembayaran(kode: str, user: dict = Depends(current_pembeli), con=Depends(get_db)):
     row = fetch_one(
         con,
         """

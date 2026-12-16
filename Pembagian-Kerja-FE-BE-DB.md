@@ -130,7 +130,7 @@ Frontend memanggil backend lewat REST. Backend memanggil database. Kontrak ini *
 | POST | `/api/checkout/ringkasan` | pembeli | `{items:[...], kurir}` → subtotal, ongkir, total |
 | POST | `/api/checkout/pesanan` | pembeli | `{items, alamat_id, kurir, setuju_tnc}` |
 | GET | `/api/pembayaran/:kode` | pembeli | instruksi QRIS + sisa waktu |
-| POST | `/api/pembayaran/:kode/simulasi-lunas` | pembeli | (khusus demo) |
+| POST | `/api/pembayaran/:kode/konfirmasi` | pembeli | konfirmasi pembayaran |
 
 **Perhitungan ongkir — backend, satu tempat:**
 
@@ -369,4 +369,3 @@ Token warna, tipografi, contoh CSS, dan aturan motion lengkap: **`DESIGN-SYSTEM.
 - [ ] Halaman admin tidak ikut terunduh saat membuka beranda (cek Network tab)
 - [ ] Semua halaman data punya 3 state: loading skeleton, empty, error
 - [ ] Tidak ada `console.log` yang tersisa di produksi
-

@@ -5,7 +5,7 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
   error?: string;
   hint?: string;
-  /** Menampilkan tanda * seperti pada prototype */
+/** Menampilkan tanda * pada label wajib */
   wajib?: boolean;
 }
 

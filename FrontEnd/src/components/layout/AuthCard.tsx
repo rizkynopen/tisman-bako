@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** Kartu terpusat untuk masuk/daftar/lupa password — mengikuti prototype. */
+/** Kartu terpusat untuk halaman masuk, daftar, dan lupa password. */
 export function AuthCard({ judul, children }: { judul: string; children: ReactNode }) {
   return (
     <section className="container-page flex justify-center py-12">

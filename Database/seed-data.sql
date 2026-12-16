@@ -1,12 +1,12 @@
 -- =====================================================================
--- Tisman Bako — Seed data demo MINIMAL
+-- Tisman Bako — Seed data awal MINIMAL
 -- Dibuat: 16 Desember 2026
 -- Jalankan di: Supabase -> SQL Editor -> New query -> Run
--- PRASYARAT: patch-skema.sql dan patch-2-opsi-tambahan.sql sudah dijalankan.
+-- PRASYARAT: skema-final.sql (atau skema awal + patch 1–3) sudah dijalankan.
 -- Jalankan SEKALI pada database kosong (kalau diulang akan bentrok primary key).
 --
 -- Isi:
---   - 2 akun demo:
+--   - 2 akun awal:
 --       budi@gmail.com / Pembeli123  (Pembeli, userID 1)
 --       admin / Admin123             (Administrator, userID 2, username 'admin')
 --   - 1 produk per kategori (agar katalog & filter kategori bisa diuji):
@@ -29,7 +29,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- ---------------------------------------------------------------------
--- 1. Akun demo
+-- 1. Akun awal
 -- ---------------------------------------------------------------------
 INSERT INTO UserEntity
   (userID, namaLengkap, email, nomorHp, passwordHash, usiaTerverifikasi21Plus, role, username)
@@ -117,9 +117,9 @@ COMMIT;
 -- =====================================================================
 -- 1. Alamat, keranjang, pesanan, pembayaran, mutasi, barang masuk/keluar,
 --    sesi, dan OTP sengaja kosong. Tambah lewat aplikasi saat backend jalan.
--- 2. Akun demo: budi@gmail.com / Pembeli123 ; admin / Admin123.
+-- 2. Akun awal: budi@gmail.com / Pembeli123 ; admin / Admin123.
 -- 3. Jangan jalankan seed ini dua kali.
--- 4. Kalau ingin data demo lengkap (22 produk, 6 paket, pesanan TRX-2026001,
+-- 4. Kalau ingin data lengkap (22 produk, 6 paket, pesanan TRX-2026001,
 --    7 mutasi, omset 6 bulan), ambil versi lama dari riwayat git
 --    (commit 09b9d0d) — file seed-data.sql versi sebelumnya.
 -- 5. Jika login gagal karena hash, cek ekstensi pgcrypto:

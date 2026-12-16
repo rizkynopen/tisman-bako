@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/cn";
 
-/** Emblem + wordmark italic kapital, mengikuti prototype. */
+/** Emblem + wordmark italic kapital. */
 export function Logo({
   ukuran = "md",
   className,

@@ -7,7 +7,7 @@ Skema PostgreSQL (Supabase) final untuk backend FastAPI Tisman Bako.
 | Berkas | Wajib? | Isi |
 |---|---|---|
 | `skema-final.sql` | **ya** | Gabungan lengkap: skema awal + patch 1–3 + ekstensi pgcrypto. Untuk database **baru/kosong**. |
-| `seed-data.sql` | tidak | Data demo: 2 akun, 1 produk tiap kategori (termasuk 1 paket), 4 varian tembakau. Tanpa alamat, pesanan, mutasi. |
+| `seed-data.sql` | tidak | Data awal: 2 akun, 1 produk tiap kategori (termasuk 1 paket), 4 varian tembakau. Tanpa alamat, pesanan, mutasi. |
 
 Cara menjalankan di **project Supabase baru**:
 1. Buka **SQL Editor → New query**.
@@ -29,7 +29,7 @@ Cara menjalankan di **project Supabase baru**:
    `Dibatalkan`, constraint `statusPesanan`
 3. `patch-2-opsi-tambahan.sql` — `OpsiKeranjangEntity`, `OpsiPesananEntity`
 4. `patch-3-rls.sql` — RLS + cabut hak anon/authenticated untuk 6 tabel baru
-5. `seed-data.sql` — data demo (opsional)
+5. `seed-data.sql` — data awal (opsional)
 
 Ekstensi `pgcrypto` dibutuhkan backend (hash password/OTP lewat `crypt`).
 `skema-final.sql` sudah membuatnya; `seed-data.sql` juga memanggil
@@ -71,5 +71,5 @@ perubahan skema**—tabel/kolomnya sudah tersedia:
 
 Satu-satunya yang mungkin butuh tambahan kolom/tabel adalah **integrasi
 payment gateway QRIS asli** (mis. referensi transaksi/order ID dari gateway
-dan log callback/webhook). Implementasi saat ini memakai simulasi, jadi belum
+dan log callback/webhook). Implementasi saat ini memakai konfirmasi manual, jadi belum
 memerlukannya.

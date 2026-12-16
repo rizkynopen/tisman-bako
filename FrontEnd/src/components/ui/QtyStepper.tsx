@@ -1,7 +1,7 @@
 import { cn } from "@/lib/cn";
 
 /**
- * Stepper jumlah dalam satu pill gelap (sesuai prototype).
+ * Stepper jumlah dalam satu pill gelap.
  * Batas hanya stok — R16/D8.
  */
 export function QtyStepper({

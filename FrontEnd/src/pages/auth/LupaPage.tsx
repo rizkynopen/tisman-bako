@@ -210,8 +210,7 @@ export function LupaPage() {
           {galat ? <PesanGalat pesan={galat} /> : null}
 
           <p className="rounded-lg bg-surface-2 px-3 py-2 text-[12px] leading-relaxed text-muted">
-            Kode OTP dikirim ke {email || "email terdaftar"}. Kode demo: <span className="text-text">123456</span>{" "}
-            (email belum terhubung).
+            Kode OTP dikirim ke {email || "email terdaftar"}.
           </p>
 
           <div className="flex flex-col gap-2">

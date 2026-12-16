@@ -1,10 +1,7 @@
-import { mockFetch } from "@/mocks/handlers";
 import { KUNCI_SESI } from "@/lib/konstanta";
 import type { ApiResponse, Meta } from "@/types/api";
 
-const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
 const BASE_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
-const MOCK_FAIL = import.meta.env.VITE_MOCK_FAIL ?? "";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -33,18 +30,20 @@ function baca<T>(status: number, body: unknown): HasilApi<T> {
   return hasil.meta ? { data: hasil.data, meta: hasil.meta } : { data: hasil.data };
 }
 
+function sesiKedaluwarsa(path: string): void {
+  if (path === "/auth/login" || path === "/auth/logout") return;
+  try {
+    localStorage.removeItem(KUNCI_SESI);
+  } catch {
+    /* localStorage tidak tersedia */
+  }
+  if (window.location.pathname !== "/masuk") {
+    window.location.replace("/masuk");
+  }
+}
+
 function kirim<T>(method: string, path: string, body?: unknown): Promise<HasilApi<T>> {
   const jalur = `/api${path}`;
-
-  // Uji state error: cukup jalankan dev server dengan VITE_MOCK_FAIL=beranda
-  if (MOCK_FAIL && jalur.includes(MOCK_FAIL)) {
-    return Promise.reject(new ApiError("Gagal terhubung ke server. Periksa koneksi Anda.", 503));
-  }
-
-  if (USE_MOCK) {
-    return mockFetch(method, jalur, body).then((hasil) => baca<T>(hasil.status, hasil.body));
-  }
-
   return fetch(`${BASE_URL}${jalur}`, {
     method,
     credentials: "include",
@@ -53,18 +52,7 @@ function kirim<T>(method: string, path: string, body?: unknown): Promise<HasilAp
   })
     .then(async (res) => {
       const json: unknown = await res.json().catch(() => null);
-      // Sesi backend tidak valid/kedaluwarsa (mis. setelah ganti database):
-      // bersihkan sesi lokal lalu kembali ke halaman login, kecuali dari login itu sendiri.
-      if (res.status === 401 && path !== "/auth/login" && path !== "/auth/logout") {
-        try {
-          localStorage.removeItem(KUNCI_SESI);
-        } catch {
-          /* localStorage tidak tersedia */
-        }
-        if (window.location.pathname !== "/masuk") {
-          window.location.replace("/masuk");
-        }
-      }
+      if (res.status === 401) sesiKedaluwarsa(path);
       return baca<T>(res.status, json);
     })
     .catch((error: unknown) => {
@@ -79,3 +67,30 @@ export const api = {
   patch: <T>(path: string, body?: unknown) => kirim<T>("PATCH", path, body),
   hapus: <T>(path: string) => kirim<T>("DELETE", path),
 };
+
+/** Unduh berkas biner (mis. laporan .xlsx) dengan sesi login. */
+export async function unduhBerkas(path: string): Promise<{ blob: Blob; nama: string }> {
+  try {
+    const res = await fetch(`${BASE_URL}/api${path}`, { credentials: "include" });
+    if (res.status === 401) sesiKedaluwarsa(path);
+    if (!res.ok) {
+      let pesan = "Gagal mengunduh berkas.";
+      try {
+        const json: unknown = await res.json();
+        if (json && typeof json === "object" && "message" in json && typeof json.message === "string") {
+          pesan = json.message;
+        }
+      } catch {
+        /* respons bukan JSON */
+      }
+      throw new ApiError(pesan, res.status);
+    }
+    const blob = await res.blob();
+    const disposisi = res.headers.get("content-disposition") ?? "";
+    const cocok = /filename="?([^";]+)"?/i.exec(disposisi);
+    return { blob, nama: cocok?.[1] ?? "laporan.xlsx" };
+  } catch (error: unknown) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError("Tidak dapat menghubungi server. Coba lagi.", 0);
+  }
+}

@@ -535,7 +535,7 @@ Skenario memakai nama produk yang **berbeda** dari implementasi HTML. Pilih satu
 | Pesanan TRX-2026001 — total **Rp82.000**, resi **JNE-998123456** | TRX-2026001 — total **Rp100.000**, resi **JNE-998123** | ⚠️ D12: **pakai versi skenario** |
 | varian: 100g & 150g; rasa: Original & **Mild** | 50g/100g; Original & **Menthol** | ⚠️ D13: pakai **Original, Menthol, Mild** |
 
-Akun demo (✅ dari skenario): `budi@gmail.com` / `Pembeli123` — Budi Santoso, 081234567890, Jalan Merdeka No. 12, Pekanbaru, 28111. Alamat tambahan: Jalan Sudirman No. 45.
+Akun awal (dari skenario): `budi@gmail.com` / `Pembeli123` — Budi Santoso, 081234567890, Jalan Merdeka No. 12, Pekanbaru, 28111. Alamat tambahan: Jalan Sudirman No. 45.
 Akun admin (🔧): `admin` / `Admin123` ❓ — perlu ditetapkan di dokumen.
 
 ---

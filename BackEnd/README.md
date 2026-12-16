@@ -30,11 +30,12 @@ cd "D:\Programmer\Visual Studio Code\semester 5\PROJECT RPLBO\FrontEnd"
 npm run dev
 ```
 
-- `FrontEnd/.env.local` (diabaikan git) sudah berisi `VITE_USE_MOCK=false`;
-  tanpa itu frontend memakai data mock. Contoh ada di `FrontEnd/.env.example`.
+- Tidak perlu berkas `.env.local`; frontend selalu memakai backend asli lewat
+  proxy `/api` (opsional isi `VITE_API_URL` bila backend tidak di-proxy).
 - `vite.config.ts` mem-proxy `/api` ke `http://127.0.0.1:8000` (dev & preview),
   jadi cookie sesi tetap same-origin dan tidak perlu CORS.
-- Login demo: `budi@gmail.com / Pembeli123` atau `admin / Admin123`.
+- Akun bawaan seed: `budi@gmail.com / Pembeli123` (Pembeli) atau
+  `admin / Admin123` (Administrator).
 
 ## Konfigurasi (`BackEnd/.env`, diabaikan git)
 
@@ -45,14 +46,14 @@ npm run dev
 | `DB_SSL_VERIFY` | tidak | `0` | `1` = verifikasi TLS (produksi). `0` hanya dev (jaringan di mesin ini memakai intercepting proxy sehingga verifikasi sertifikat gagal) |
 | `SESSION_COOKIE` | tidak | `tisman_session` | nama cookie sesi |
 | `COOKIE_SECURE` | tidak | `0` | `1` bila memakai HTTPS |
-| `OTP_DEV_CODE` | tidak | `123456` | kode OTP mode dev (email belum terhubung) |
+| `OTP_DEV_CODE` | tidak | (kosong) | paksa kode OTP untuk pengujian; kosong = kode acak 6 digit yang dicetak ke log server (email belum terhubung) |
 | `SECRET_KEY` | tidak | dev secret | tanda tangan token reset password |
 | `DB_POOL_SIZE` | tidak | `5` | jumlah maksimum koneksi database yang di-pool |
 | `DB_IDLE_CHECK_SECONDS` | tidak | `45` | koneksi idle lebih lama dari ini dicek dulu sebelum dipakai ulang |
 | `PUBLIC_CACHE_TTL` | tidak | `60` | umur cache endpoint publik (detik); `0` = nonaktif |
 
 Database saat ini sudah berisi skema final (SQL awal + patch 1–3) dan **seed
-minimal**: 2 akun demo, 1 produk per kategori (termasuk 1 paket), 4 varian
+minimal**: 2 akun awal, 1 produk per kategori (termasuk 1 paket), 4 varian
 tembakau. Belum ada alamat/pesanan/mutasi.
 
 ## Endpoint yang tersedia
@@ -65,13 +66,14 @@ tembakau. Belum ada alamat/pesanan/mutasi.
 - **Pembeli:** `GET|PATCH /api/profil`, `GET|POST /api/alamat`,
   `PATCH|DELETE /api/alamat/{id}`, `GET /api/keranjang`,
   `POST /api/checkout/ringkasan`, `POST /api/checkout/pesanan`,
-  `GET /api/pembayaran/{kode}`, `POST /api/pembayaran/{kode}/simulasi-lunas`,
+  `GET /api/pembayaran/{kode}`, `POST /api/pembayaran/{kode}/konfirmasi`,
   `GET /api/pesanan`, `GET /api/pesanan/{kode}`, `POST /api/pesanan/{kode}/terima`
 - **Admin:** `GET /api/admin/dashboard`, `GET|POST /api/admin/produk`,
   `PATCH|DELETE /api/admin/produk/{id}`, `POST|GET /api/admin/barang-masuk`,
   `POST|GET /api/admin/barang-keluar`, `GET|POST /api/admin/paket`,
   `PATCH|DELETE /api/admin/paket/{id}`, `GET /api/admin/laporan`,
-  `GET /api/admin/laporan/omset`, `GET /api/admin/pesanan`,
+  `GET /api/admin/laporan/omset`, `GET /api/admin/laporan/ekspor`,
+  `GET /api/admin/pesanan`,
   `GET /api/admin/pesanan/{kode}`, `PATCH /api/admin/pesanan/{kode}/resi`,
   `POST /api/admin/pesanan/{kode}/batalkan`
 
@@ -80,17 +82,20 @@ tembakau. Belum ada alamat/pesanan/mutasi.
 - Sesi 60 menit (diperpanjang tiap aktivitas), logout menonaktifkan sesi.
 - Registrasi: centang usia 21+, email unik (case-insensitive), password ≥ 8,
   format HP; otomatis membuat alamat utama + riwayat password.
-- OTP 3 menit sekali pakai, disimpan sebagai hash (mode dev kode `123456`);
-  reset password menolak password yang pernah dipakai dan mengakhiri sesi lama.
+- OTP 3 menit sekali pakai, disimpan sebagai hash; kode acak 6 digit dicetak ke
+  log server selama pengiriman email belum terhubung (dapat dipatok lewat
+  `OTP_DEV_CODE` untuk pengujian); reset password menolak password yang pernah
+  dipakai dan mengakhiri sesi lama.
 - Checkout memvalidasi T&C, alamat, kurir, stok item/varian/opsi, lalu membuat
   pesanan + item (snapshot nama/harga/varian) + pembayaran QRIS 15 menit.
-- `POST /pembayaran/{kode}/simulasi-lunas`: pembayaran `Berhasil`, pesanan
+- `POST /pembayaran/{kode}/konfirmasi`: pembayaran `Berhasil`, pesanan
   `Diproses`, potong stok item/varian/opsi + mutasi `Penjualan`.
 - Pembatalan otomatis setelah 15 menit dan selesai otomatis 7 hari setelah resi
   (dipicu saat endpoint terkait dibuka).
 - Admin: CRUD produk, barang masuk/keluar (stok + mutasi + `dicatatOleh`),
   CRUD paket, dashboard, laporan mutasi (dengan `sisa_stok`), laporan omset 6
-  bulan (dari pembayaran `Berhasil`, tanpa ongkos kirim).
+  bulan (dari pembayaran `Berhasil`, tanpa ongkos kirim), serta ekspor laporan
+  `.xlsx` (`GET /api/admin/laporan/ekspor`; 422 bila tidak ada data).
 - Admin **Kelola Pesanan**: daftar seluruh pesanan (filter status, cari kode /
   nama / email pembeli), detail pesanan, input nomor resi untuk pesanan
   `Diproses` yang sudah dibayar (`Berhasil`) → status `Dalam Pengiriman`, dan
@@ -127,14 +132,15 @@ cd BackEnd
 .\.venv\Scripts\python.exe tes_integrasi.py
 ```
 
-Uji memakai satu transaksi yang di-rollback sehingga data demo tidak berubah
+Uji memakai satu transaksi yang di-rollback sehingga data awal tidak berubah
 (sequence tetap bertambah—perilaku normal PostgreSQL).
 
 ## Belum diimplementasikan / batasan
 
 - **Keranjang UI masih localStorage**; backend baru menyediakan `GET /api/keranjang`,
   belum ada endpoint tulis keranjang dan `CartContext` belum dipindah ke API.
-- Upload foto & ekspor `.xlsx` belum (frontend juga belum mengirim/memanggil).
-- QRIS masih simulasi; email OTP belum tersambung; ongkir masih zona statis
+- Upload foto belum.
+- Pembayaran QRIS masih dikonfirmasi manual tanpa payment gateway; email OTP
+  belum tersambung; ongkir masih zona statis
   (`28111`: J&T 10.000/JNE 12.000; lainnya 12.000/14.000).
 - `DB_SSL_VERIFY=0` dan `COOKIE_SECURE=0` hanya untuk dev.

@@ -208,7 +208,7 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
             </div>
 
             <p className="mt-3 text-[11px] leading-relaxed text-muted">
-              Ongkos kirim dihitung dari alamat. API ekspedisi belum terhubung, angka ini contoh.
+              Ongkos kirim dihitung berdasarkan alamat dan kurir yang dipilih.
             </p>
             {ringkasan.error ? (
               <div

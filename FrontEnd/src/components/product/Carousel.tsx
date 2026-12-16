@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-/** Baris carousel horizontal — kartu terakhir sengaja terpotong seperti prototype. */
+/** Baris carousel horizontal — kartu terakhir dipotong agar terlihat bisa digeser. */
 export function Carousel({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div

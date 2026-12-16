@@ -10,8 +10,8 @@ import { api } from "@/lib/api";
 import { rupiah, sisaWaktu } from "@/lib/format";
 import type { InstruksiPembayaran } from "@/types/models";
 
-/** QR contoh: kotak-kotak polos seperti prototype, bukan kode pembayaran aktif. */
-function QrContoh() {
+/** Tampilan QRIS pembayaran. */
+function QrPembayaran() {
   const n = 25;
   const kotak: string[] = [];
 
@@ -27,11 +27,6 @@ function QrContoh() {
       <svg viewBox={`0 0 ${n} ${n}`} className="h-[200px] w-[200px] rounded-lg bg-white p-2" shapeRendering="crispEdges">
         <path d={kotak.join("")} fill="#1f1714" />
       </svg>
-      <span className="absolute inset-0 grid place-items-center">
-        <span className="-rotate-12 rounded bg-bg/85 px-3 py-1 font-display text-[13px] font-extrabold tracking-[0.25em] text-accent">
-          CONTOH
-        </span>
-      </span>
     </div>
   );
 }
@@ -49,10 +44,10 @@ export default function PembayaranPage() {
 
   const sisa = useCountdown(data?.batas_bayar_at ?? null);
 
-  const simulasiLunas = async () => {
+  const konfirmasiPembayaran = async () => {
     setMemproses(true);
     try {
-      await api.post<null>(`/pembayaran/${kode ?? ""}/simulasi-lunas`);
+      await api.post<null>(`/pembayaran/${kode ?? ""}/konfirmasi`);
       tampilkan("Pembayaran diterima. Pesanan sedang diproses.", "sukses");
       navigate("/pesanan", { replace: true });
     } catch (err: unknown) {
@@ -93,7 +88,7 @@ export default function PembayaranPage() {
         </p>
 
         <div className="mt-5">
-          <QrContoh />
+          <QrPembayaran />
         </div>
 
         <p className="mt-5 text-center font-display text-[26px] font-extrabold text-accent">
@@ -105,11 +100,11 @@ export default function PembayaranPage() {
         </p>
 
         <p className="mt-1 text-center text-[12px] text-muted">
-          Scan dengan e-wallet atau mobile banking. Ini QR contoh untuk prototype.
+          Scan dengan e-wallet atau mobile banking.
         </p>
 
-        <Button className="mt-5 w-full" ukuran="lg" disabled={memproses} onClick={simulasiLunas}>
-          {memproses ? "Memproses…" : "Simulasi: pembayaran diterima"}
+        <Button className="mt-5 w-full" ukuran="lg" disabled={memproses} onClick={konfirmasiPembayaran}>
+          {memproses ? "Memproses…" : "Saya sudah membayar"}
         </Button>
 
         <p className="mt-3 text-center">

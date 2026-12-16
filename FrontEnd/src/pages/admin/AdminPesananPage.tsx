@@ -327,7 +327,7 @@ export default function AdminPesananPage() {
                 wajib
                 value={resi}
                 onChange={(e) => setResi(e.target.value)}
-                placeholder="Contoh: JNE-998123"
+                placeholder="Masukkan nomor resi pengiriman"
               />
             ) : null}
 

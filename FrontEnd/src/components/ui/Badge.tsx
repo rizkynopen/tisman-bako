@@ -24,20 +24,6 @@ export function Badge({ status, className }: { status: StatusStok; className?: s
   );
 }
 
-/** Penanda data demo. */
-export function DemoBadge({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full border border-accent/40 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-accent",
-        className,
-      )}
-    >
-      Demo
-    </span>
-  );
-}
-
 /** Chip filter §2.11: aktif amber, tidak aktif surface-2. */
 export function Chip({
   aktif = false,

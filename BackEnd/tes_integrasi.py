@@ -10,9 +10,12 @@ di-rollback di akhir. Hanya sequence (identity/seq_transaksi) yang ikut maju.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import uuid
 from datetime import datetime, timezone
+
+os.environ.setdefault("OTP_DEV_CODE", "123456")
 
 from fastapi.testclient import TestClient
 
@@ -153,21 +156,36 @@ try:
     cek("buat pesanan", r.status_code == 200 and bool(kode) and b["data"]["total"] == 119000, str(b)[:200])
 
     stok_sebelum = db.fetch_value(con, "SELECT stok FROM produkvarianentity WHERE varianid = 1")
-    cek("stok varian sebelum bayar = 24", int(stok_sebelum) == 24, str(stok_sebelum))
+    stok_produk_sebelum = db.fetch_value(con, "SELECT stoktersedia FROM produkentity WHERE produkid = 1")
+    omset_awal = int(
+        db.fetch_value(
+            con,
+            """
+            SELECT COALESCE(SUM(i.hargasatuan * i.jumlah), 0)
+            FROM pembayaranentity pb
+            JOIN pesananentity p ON p.transaksiid = pb.transaksiid
+            LEFT JOIN itempesananentity i ON i.transaksiid = p.transaksiid
+            WHERE pb.statuspembayaran = 'Berhasil' AND pb.waktubayar IS NOT NULL
+              AND to_char(pb.waktubayar AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM')
+                  = to_char(now() AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM')
+            """,
+        )
+    )
+    cek("stok varian cukup sebelum bayar", int(stok_sebelum) >= 1, str(stok_sebelum))
 
     r, b = panggil(klien_budi, "GET", f"/api/pembayaran/{kode}")
     cek("instruksi pembayaran", r.status_code == 200 and b["data"]["status"] == "Menunggu Pembayaran", str(b)[:160])
 
-    r, b = panggil(klien_budi, "POST", f"/api/pembayaran/{kode}/simulasi-lunas")
-    cek("simulasi lunas", r.status_code == 200, str(b)[:120])
+    r, b = panggil(klien_budi, "POST", f"/api/pembayaran/{kode}/konfirmasi")
+    cek("konfirmasi pembayaran", r.status_code == 200, str(b)[:120])
 
     stok_varian = db.fetch_value(con, "SELECT stok FROM produkvarianentity WHERE varianid = 1")
     stok_produk1 = db.fetch_value(con, "SELECT stoktersedia FROM produkentity WHERE produkid = 1")
     status_bayar = db.fetch_value(con, "SELECT statuspembayaran FROM pembayaranentity WHERE transaksiid = %s", (kode,))
     status_pesanan = db.fetch_value(con, "SELECT statuspesanan FROM pesananentity WHERE transaksiid = %s", (kode,))
     mutasi = db.fetch_rows(con, "SELECT * FROM mutasistokentity WHERE keterangan LIKE %s ORDER BY mutasiid", (f"Pesanan {kode}%",))
-    cek("stok varian setelah bayar = 23", int(stok_varian) == 23, str(stok_varian))
-    cek("stok produk setelah bayar = 23", int(stok_produk1) == 23, str(stok_produk1))
+    cek("stok varian berkurang 1", int(stok_varian) == int(stok_sebelum) - 1, str(stok_varian))
+    cek("stok produk berkurang 1", int(stok_produk1) == int(stok_produk_sebelum) - 1, str(stok_produk1))
     cek("pembayaran Berhasil & pesanan Diproses", status_bayar == "Berhasil" and status_pesanan == "Diproses", f"{status_bayar}/{status_pesanan}")
     cek("mutasi penjualan tercatat (4 baris: 3 item + 1 opsi)", len(mutasi) == 4, str(len(mutasi)))
 
@@ -180,7 +198,7 @@ try:
     r, b = panggil(klien_budi, "GET", f"/api/pesanan/{kode}")
     cek("detail pesanan", r.status_code == 200 and b["data"]["status"] == "Diproses", str(b)[:160])
 
-    # Simulasikan admin menginput resi, lalu pembeli konfirmasi terima.
+    # Admin menginput resi, lalu pembeli konfirmasi terima.
     db.execute(
         con,
         "UPDATE pesananentity SET nomorresi='UJI-001', tanggalresidiinput=now(), statuspesanan='Dalam Pengiriman' WHERE transaksiid=%s",
@@ -246,8 +264,37 @@ try:
 
     r, b = panggil(klien_admin, "GET", "/api/admin/laporan/omset")
     bulan_ini = b.get("data", {}).get("bulan", [])[-1] if b.get("data") else {}
-    # Omset = item pesanan (45000 + 2x12000 + 15000 = 84000), tanpa opsi & ongkir.
-    cek("laporan omset menghitung transaksi", r.status_code == 200 and bulan_ini.get("omset") == 84000, str(bulan_ini))
+    # Tambahan omset dari transaksi uji = item pesanan (45000 + 2x12000 + 15000
+    # = 84000), tanpa opsi & ongkir; relatif terhadap data yang sudah ada.
+    cek(
+        "laporan omset menghitung transaksi",
+        r.status_code == 200 and bulan_ini.get("omset") == omset_awal + 84000,
+        str(bulan_ini),
+    )
+
+    r = klien_admin.get(
+        "/api/admin/laporan/ekspor",
+        params={"jenis": "mutasi", "dari": "2026-12-01", "sampai": "2026-12-31"},
+    )
+    cek(
+        "ekspor xlsx mutasi",
+        r.status_code == 200
+        and "spreadsheetml" in r.headers.get("content-type", "")
+        and ".xlsx" in r.headers.get("content-disposition", "")
+        and r.content[:2] == b"PK",
+        f"{r.status_code} {r.headers.get('content-type', '')}",
+    )
+    r = klien_admin.get("/api/admin/laporan/ekspor", params={"jenis": "omset"})
+    cek("ekspor xlsx omset", r.status_code == 200 and r.content[:2] == b"PK", str(r.status_code))
+    r = klien_admin.get(
+        "/api/admin/laporan/ekspor",
+        params={"jenis": "mutasi", "dari": "2020-01-01", "sampai": "2020-01-02"},
+    )
+    cek(
+        "ekspor tanpa data ditolak",
+        r.status_code == 422 and "tidak ditemukan" in r.json().get("message", ""),
+        str(r.status_code),
+    )
 
     r, b = panggil(klien_admin, "GET", "/api/admin/dashboard")
     cek("dashboard admin", r.status_code == 200 and "kpi" in b.get("data", {}), str(b)[:120])
@@ -267,7 +314,7 @@ try:
         },
     )
     kode_bayar = b.get("data", {}).get("kode")
-    r, b = panggil(klien_budi, "POST", f"/api/pembayaran/{kode_bayar}/simulasi-lunas")
+    r, b = panggil(klien_budi, "POST", f"/api/pembayaran/{kode_bayar}/konfirmasi")
     cek("pesanan kedua dibayar", r.status_code == 200 and bool(kode_bayar), str(b)[:120])
 
     r, b = panggil(klien_admin, "GET", "/api/admin/pesanan")

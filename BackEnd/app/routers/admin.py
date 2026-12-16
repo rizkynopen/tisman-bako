@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import io
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill
+from openpyxl.utils import get_column_letter
 from pydantic import BaseModel, Field
 
 from ..db import execute, fetch_one, fetch_rows, fetch_value, get_db
@@ -991,4 +995,126 @@ def laporan_omset(user: dict = Depends(current_admin), con=Depends(get_db)):
             "terakhir": {"nilai": terakhir["omset"], "bulan": terakhir["bulan"]},
             "bulan": hasil,
         }
+    )
+
+
+@router.get("/laporan/ekspor")
+def ekspor_laporan(
+    jenis: str = "mutasi",
+    dari: str | None = None,
+    sampai: str | None = None,
+    kategori: str | None = None,
+    user: dict = Depends(current_admin),
+    con=Depends(get_db),
+):
+    """Unduh laporan sebagai berkas .xlsx (R19: ditolak bila data kosong)."""
+    kepala_fill = PatternFill("solid", fgColor="1F1813")
+    kepala_font = Font(bold=True, color="FFFFFF")
+
+    if jenis == "omset":
+        data = laporan_omset(user=user, con=con)["data"]
+        if not any(
+            b["baris_penjualan"] or b["unit_terjual"] or b["omset"] for b in data["bulan"]
+        ):
+            raise ApiError(422, "Data laporan tidak ditemukan untuk periode ini")
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Omset Bulanan"
+        ws["A1"] = "Laporan Omset Bulanan"
+        ws["A1"].font = Font(bold=True, size=14)
+        ws["A3"] = "Total Omset"
+        ws["B3"] = data["total"]
+        ws["A4"] = "Rata-rata per Bulan"
+        ws["B4"] = data["rata_rata"]
+        ws["A5"] = "Bulan Tertinggi"
+        ws["B5"] = f'{data["tertinggi"]["bulan"]} - {data["tertinggi"]["nilai"]}'
+        ws["A6"] = "Bulan Terakhir"
+        ws["B6"] = f'{data["terakhir"]["bulan"]} - {data["terakhir"]["nilai"]}'
+        headers = ["Bulan", "Baris Penjualan", "Unit Terjual", "Omset", "Perubahan (%)"]
+        baris_awal = 8
+        for kolom, teks in enumerate(headers, 1):
+            sel = ws.cell(row=baris_awal, column=kolom, value=teks)
+            sel.font = kepala_font
+            sel.fill = kepala_fill
+        for i, b in enumerate(data["bulan"], baris_awal + 1):
+            nilai = [
+                b["bulan"],
+                b["baris_penjualan"],
+                b["unit_terjual"],
+                b["omset"],
+                b["perubahan"] if b["perubahan"] is not None else "-",
+            ]
+            for kolom, isi in enumerate(nilai, 1):
+                ws.cell(row=i, column=kolom, value=isi)
+        lebar = [12, 17, 14, 16, 16]
+        nama_berkas = "Laporan_Omset.xlsx"
+    else:
+        data = laporan(
+            jenis=jenis, dari=dari, sampai=sampai, kategori=kategori, user=user, con=con
+        )["data"]
+        if not data["baris"]:
+            raise ApiError(422, "Data laporan tidak ditemukan untuk periode ini")
+        label = {
+            "masuk": "Barang Masuk (Restock)",
+            "penjualan": "Penjualan Produk",
+            "keluar": "Barang Keluar Non-Penjualan",
+        }.get(jenis, "Rekapitulasi Mutasi Stok")
+        slug = {
+            "masuk": "Barang_Masuk",
+            "penjualan": "Penjualan",
+            "keluar": "Barang_Keluar",
+        }.get(jenis, "Mutasi")
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Laporan"
+        ws["A1"] = f"Laporan {label}"
+        ws["A1"].font = Font(bold=True, size=14)
+        ws["A3"] = "Periode"
+        ws["B3"] = f"{dari or 'awal'} s/d {sampai or 'akhir'}"
+        ws["A4"] = "Kategori"
+        ws["B4"] = kategori or "Semua kategori"
+        ws["A5"] = "Masuk"
+        ws["B5"] = data["ringkasan"]["masuk"]
+        ws["A6"] = "Keluar"
+        ws["B6"] = data["ringkasan"]["keluar"]
+        ws["A7"] = "Jumlah baris"
+        ws["B7"] = data["ringkasan"]["jumlah_baris"]
+        headers = [
+            "Tanggal",
+            "Produk",
+            "Jenis Mutasi",
+            "Masuk",
+            "Keluar",
+            "Keterangan",
+            "Sisa Stok",
+        ]
+        baris_awal = 9
+        for kolom, teks in enumerate(headers, 1):
+            sel = ws.cell(row=baris_awal, column=kolom, value=teks)
+            sel.font = kepala_font
+            sel.fill = kepala_fill
+        for i, b in enumerate(data["baris"], baris_awal + 1):
+            nilai = [
+                b["tanggal"],
+                b["produk"],
+                b["jenis"],
+                b["masuk"] if b["masuk"] is not None else "",
+                b["keluar"] if b["keluar"] is not None else "",
+                b["keterangan"],
+                b["sisa_stok"],
+            ]
+            for kolom, isi in enumerate(nilai, 1):
+                ws.cell(row=i, column=kolom, value=isi)
+        lebar = [12, 30, 22, 10, 10, 34, 11]
+        nama_berkas = f"Laporan_{slug}_{dari or 'awal'}_{sampai or 'akhir'}.xlsx"
+
+    for nomor, ukuran in enumerate(lebar, 1):
+        ws.column_dimensions[get_column_letter(nomor)].width = ukuran
+
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    return Response(
+        content=buffer.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{nama_berkas}"'},
     )

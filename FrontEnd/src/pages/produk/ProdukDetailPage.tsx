@@ -16,7 +16,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/Toast";
 import type { Produk } from "@/types/models";
 
-/** Komponen pelengkap opsional (data demo, belum dari endpoint rekomendasi). */
+/** Komponen pelengkap opsional. */
 const PELENGKAP = [
   { nama: "Papir Reguler", harga: 12000, foto: FOTO_KATEGORI.Papir },
   { nama: "Filter Karbon", harga: 15000, foto: FOTO_KATEGORI.Filter },

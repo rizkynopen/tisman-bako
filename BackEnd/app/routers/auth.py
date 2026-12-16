@@ -205,7 +205,7 @@ def otp_request(payload: OtpRequestIn, con=Depends(get_db)):
         "INSERT INTO otpentity (userid, kodeotp) VALUES (%s, %s)",
         (int(user["userid"]), _hash_otp(kode)),
     )
-    logger.info("OTP untuk %s: %s (mode demo)", email, kode)
+    logger.info("OTP untuk %s: %s", email, kode)
     return ok(None, message="Kode OTP telah dikirim ke email Anda.")
 
 

@@ -1,4 +1,4 @@
-﻿-- =====================================================================
+-- =====================================================================
 -- Tisman Bako — SKEMA FINAL (PostgreSQL / Supabase)
 -- Dibuat: 16 Desember 2026
 --
@@ -12,7 +12,7 @@
 -- CARA PAKAI (project Supabase BARU / database kosong):
 --   1. Buka Supabase -> SQL Editor -> New query.
 --   2. Tempel seluruh isi berkas ini -> Run.
---   3. Opsional: jalankan seed-data.sql untuk 2 akun demo + 1 produk tiap
+--   3. Opsional: jalankan seed-data.sql untuk 2 akun awal + 1 produk tiap
 --      kategori + 1 paket.
 --
 -- JANGAN jalankan berkas ini di database yang tabelnya sudah ada — objek
@@ -611,4 +611,3 @@ END $$;
 --   - Jangan memakai anon key Supabase untuk koneksi backend;
 --     pakai connection string database (Project Settings -> Database).
 -- =====================================================================
-

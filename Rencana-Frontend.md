@@ -4,6 +4,10 @@
 **Rujukan:** `Spesifikasi-Teknis-Final.md` (§4 rute, §5 data, §7 use case, §9 aturan, §10 seed) · `DESIGN-SYSTEM.md` (token, motion, komponen) · `Pembagian-Kerja-FE-BE-DB.md` (§3 kontrak API)
 **Alasan FE dulu:** database belum siap → frontend dibangun **mock-first** dengan kontrak API yang sudah disepakati, sehingga tidak ada pekerjaan yang terbuang saat backend/DB datang.
 
+> Catatan (16 Desember 2026): mode mock frontend dan folder `src/mocks/` sudah
+> dihapus; frontend sekarang selalu memakai backend FastAPI. Dokumen ini
+> dipertahankan sebagai riwayat rencana kerja.
+
 ---
 
 ## 0. Kondisi awal (hasil pemeriksaan mesin)

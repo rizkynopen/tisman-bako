@@ -256,7 +256,7 @@ export function BerandaPage() {
         <div data-reveal>
           <JudulBagian
             judul="Rekomendasi Paket"
-            keterangan="Paket disusun oleh administrator. Isi dan harga ditetapkan di database."
+            keterangan="Paket disusun oleh administrator."
             tautan={{ to: "/katalog?kategori=Paket", label: "Lihat semua paket" }}
           />
           <div className="grid gap-[22px] sm:grid-cols-2 lg:grid-cols-3">
@@ -289,7 +289,7 @@ export function BerandaPage() {
             <div className="rounded-2xl border border-border bg-surface p-[22px]">
               <h3 className="font-display text-[16px] font-bold">Pengiriman</h3>
               <p className="mt-1.5 text-[14px] leading-relaxed text-muted">
-                Dikirim lewat ekspedisi ke seluruh Indonesia. Di prototype, pengiriman hanya simulasi.
+                Dikirim lewat J&amp;T atau JNE ke seluruh Indonesia.
               </p>
             </div>
             <div className="rounded-2xl border border-border bg-surface p-[22px]">

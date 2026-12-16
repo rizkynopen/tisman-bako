@@ -82,27 +82,6 @@ export function MasukPage() {
             Daftar akun
           </Link>
         </div>
-
-        <div className="border-t border-border-soft pt-3">
-          <details className="group">
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[13px] text-muted hover:text-text">
-              <span aria-hidden="true" className="transition-transform group-open:rotate-90">
-                ▸
-              </span>
-              Akun demo (untuk mencoba prototype)
-            </summary>
-            <dl className="mt-2 flex flex-col gap-1.5 rounded-lg border border-border/60 p-3 text-[12px] text-muted">
-              <div>
-                <dt className="font-semibold text-text">Pembeli</dt>
-                <dd>budi@gmail.com · Pembeli123</dd>
-              </div>
-              <div>
-                <dt className="font-semibold text-text">Administrator</dt>
-                <dd>admin · Admin123</dd>
-              </div>
-            </dl>
-          </details>
-        </div>
       </form>
     </AuthCard>
   );

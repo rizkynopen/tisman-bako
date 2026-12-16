@@ -56,8 +56,7 @@ export function Footer() {
       <div className="border-t border-border/60">
         <div className="container-page py-5">
           <p className="text-[11px] leading-relaxed text-muted/70">
-            Prototype UI Tisman Bako. Produk, harga, stok, dan akun tersimpan di database. Pembayaran QRIS
-            masih simulasi; email OTP, payment gateway, dan API ekspedisi belum terhubung.
+            © 2026 Tisman Bako. Toko tembakau dan perlengkapan racik.
           </p>
         </div>
       </div>

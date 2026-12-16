@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
 import { ErrorState, PageSkeleton } from "@/components/ui/State";
+import { useToast } from "@/components/ui/Toast";
 import { useAsync } from "@/hooks/useAsync";
-import { api } from "@/lib/api";
+import { api, unduhBerkas } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { rupiah, tanggalPendek } from "@/lib/format";
 import { KATEGORI, type LaporanMutasi, type LaporanOmset } from "@/types/models";
@@ -35,12 +35,20 @@ function ringkasNilai(nilai: number): string {
   return `${Math.round(nilai / 1000)} rb`;
 }
 
+const sekarang = new Date();
+const bulanIni = `${sekarang.getFullYear()}-${String(sekarang.getMonth() + 1).padStart(2, "0")}`;
+const tanggalAwalBulan = `${bulanIni}-01`;
+const tanggalAkhirBulan = `${bulanIni}-${String(
+  new Date(sekarang.getFullYear(), sekarang.getMonth() + 1, 0).getDate(),
+).padStart(2, "0")}`;
+
 export default function LaporanPage() {
+  const { tampilkan } = useToast();
   const [tab, setTab] = useState<KunciTab>("mutasi");
-  const [dari, setDari] = useState("2026-11-01");
-  const [sampai, setSampai] = useState("2026-11-30");
+  const [dari, setDari] = useState(tanggalAwalBulan);
+  const [sampai, setSampai] = useState(tanggalAkhirBulan);
   const [kategori, setKategori] = useState("");
-  const [dialogEkspor, setDialogEkspor] = useState<"pdf" | "excel" | null>(null);
+  const [mengunduh, setMengunduh] = useState(false);
 
   const { data, loading, error, reload } = useAsync<{ mutasi: LaporanMutasi } | { omset: LaporanOmset }>(
     async () => {
@@ -56,10 +64,27 @@ export default function LaporanPage() {
     [tab, dari, sampai, kategori],
   );
 
-  const ekspor = (jenis: "pdf" | "excel") => setDialogEkspor(jenis);
-
-  const jumlahBaris = data ? ("omset" in data ? data.omset.bulan.length : data.mutasi.baris.length) : 0;
-  const namaBerkas = `Laporan_${tab === "omset" ? "Omset" : "Mutasi"}_${dari}_sd_${sampai}.${dialogEkspor === "excel" ? "xlsx" : "pdf"}`;
+  const unduhLaporan = async () => {
+    setMengunduh(true);
+    try {
+      const kueri = new URLSearchParams({ jenis: tab, dari, sampai });
+      if (kategori) kueri.set("kategori", kategori);
+      const { blob, nama } = await unduhBerkas(`/admin/laporan/ekspor?${kueri.toString()}`);
+      const url = URL.createObjectURL(blob);
+      const tautan = document.createElement("a");
+      tautan.href = url;
+      tautan.download = nama;
+      document.body.appendChild(tautan);
+      tautan.click();
+      tautan.remove();
+      URL.revokeObjectURL(url);
+      tampilkan("Laporan berhasil diunduh.");
+    } catch (err: unknown) {
+      tampilkan(err instanceof Error ? err.message : "Gagal mengunduh laporan.", "galat");
+    } finally {
+      setMengunduh(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -69,10 +94,9 @@ export default function LaporanPage() {
           <p className="mt-1 text-[13px] text-muted">Lihat rekapitulasi dan ekspor laporan.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => ekspor("pdf")}>
-            Ekspor PDF
+          <Button onClick={unduhLaporan} disabled={mengunduh}>
+            {mengunduh ? "Menyiapkan…" : "Ekspor Excel"}
           </Button>
-          <Button onClick={() => ekspor("excel")}>Ekspor Excel</Button>
         </div>
       </div>
 
@@ -145,8 +169,8 @@ export default function LaporanPage() {
           variant="secondary"
           className="h-11"
           onClick={() => {
-            setDari("2026-11-01");
-            setSampai("2026-11-30");
+            setDari(tanggalAwalBulan);
+            setSampai(tanggalAkhirBulan);
             setKategori("");
             reload();
           }}
@@ -324,15 +348,6 @@ export default function LaporanPage() {
         </>
       ) : null}
 
-      <Modal
-        buka={dialogEkspor !== null}
-        judul={`Simulasi ekspor ${dialogEkspor === "excel" ? "Excel" : "PDF"}`}
-        onTutup={() => setDialogEkspor(null)}
-        aksi={<Button onClick={() => setDialogEkspor(null)}>Mengerti</Button>}
-      >
-        File {namaBerkas} berisi {jumlahBaris} baris. Pada prototype ini berkas tidak benar-benar diunduh; fungsi
-        ekspor akan dihubungkan saat pengembangan sistem.
-      </Modal>
     </div>
   );
 }

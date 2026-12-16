@@ -13,7 +13,7 @@ const tanggalJamFormatter = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
-/** 35000 → "Rp35.000" (tanpa spasi, seperti prototype). */
+/** 35000 → "Rp35.000" */
 export function rupiah(nilai: number): string {
   return `Rp${angkaFormatter.format(nilai)}`;
 }

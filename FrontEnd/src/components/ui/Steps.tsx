@@ -2,7 +2,7 @@ import { cn } from "@/lib/cn";
 
 const TAHAP = ["Alamat", "Pengiriman", "Pembayaran", "Status"] as const;
 
-/** Indikator 4 tahap checkout seperti prototype. */
+/** Indikator 4 tahap checkout. */
 export function Steps({ aktif }: { aktif: number }) {
   return (
     <ol className="flex w-full items-center" aria-label="Tahapan checkout">

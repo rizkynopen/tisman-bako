@@ -4,7 +4,7 @@ Antarmuka storefront (pembeli) dan dashboard (admin) untuk sistem informasi **Ti
 
 **Stack:** React 19 · Vite 8 · TypeScript 7 · Tailwind CSS 4 · react-router-dom 7 · Framer Motion (`motion`) · Lenis + GSAP ScrollTrigger · Fontsource (Inter + Plus Jakarta Sans)
 
-> Backend (FastAPI) dan database dikerjakan terpisah. Frontend berjalan penuh dengan **API mock** yang mengikuti kontrak `Pembagian-Kerja-FE-BE-DB.md` §3.
+> Frontend terhubung ke backend FastAPI lewat proxy `/api` (Vite) dan database PostgreSQL/Supabase.
 
 **Referensi visual:** `Tisman_Bako_Semua_Screen_JPG.zip` (36 layar). Warna, ukuran, jarak, dan teks mengikuti berkas itu — diukur dengan `tools/ukur.py`, bukan diperkirakan.
 
@@ -17,6 +17,9 @@ cd FrontEnd
 npm install
 npm run dev          # http://localhost:5173
 ```
+
+Jalankan backend FastAPI di port 8000 terlebih dahulu (lihat `../BackEnd/README.md`);
+Vite mem-proxy `/api` ke backend tersebut.
 
 Perintah lain:
 
@@ -42,20 +45,21 @@ Folder `.npm-cache/` sudah masuk `.gitignore`.
 
 ## Mode data
 
-| Variabel | Nilai | Efek |
-|---|---|---|
-| `VITE_USE_MOCK` | `true` (default) | Memakai fixture di `src/mocks/` |
-| `VITE_USE_MOCK` | `false` | Memanggil backend asli |
-| `VITE_API_URL` | mis. `http://127.0.0.1:8000` | Base URL backend saat mock dimatikan |
-| `VITE_MOCK_FAIL` | mis. `beranda` | Memaksa endpoint itu gagal, untuk menguji state error |
+Frontend selalu memanggil backend FastAPI lewat jalur relatif `/api` (di-proxy
+Vite). Tidak ada data mock di frontend.
 
-### Akun demo
+Opsional: isi `VITE_API_URL` di `.env.local` bila backend tidak di-proxy.
+Contoh tersedia di `.env.example`.
+
+### Akun awal (seed database)
 
 | Peran | Kredensial |
 |---|---|
 | Pembeli | `budi@gmail.com` / `Pembeli123` |
 | Administrator | `admin` / `Admin123` |
-| Kode OTP (lupa password) | `123456` |
+
+Kode OTP lupa password dicetak ke log backend selama pengiriman email belum
+terhubung.
 
 ---
 
@@ -63,22 +67,23 @@ Folder `.npm-cache/` sudah masuk `.gitignore`.
 
 **Storefront**
 - Beranda: hero dua warna, 5 kategori, carousel "Pilihan Minggu Ini" & "Koleksi Papir & Filter", Rekomendasi Paket, Informasi Toko
-- Katalog: pencarian header & halaman, filter kategori, saring harga, urutan, "Muat Lebih Banyak" (8 dari 22)
+- Katalog: pencarian header & halaman, filter kategori, saring harga, urutan, "Muat Lebih Banyak"
 - Detail produk: galeri + thumbnail, chip berat & rasa, komponen pelengkap, stepper, "Beli Sekarang" (alur `/beli-sekarang` tanpa menyentuh keranjang) / "+ Keranjang", Produk Terkait
 - Detail paket `/paket/:id`: isi paket, deskripsi, Produk Terkait
 - Auth: masuk, daftar (validasi 21+), lupa password 3 langkah dengan OTP 6 kotak + hitung mundur 3 menit + kirim ulang
 - Keranjang: kosong & isi, stepper, Hapus, panel Ringkasan
 - Checkout: 4 tahap, alamat + badge utama, kurir J&T/JNE, QRIS, T&C, ringkasan
-- QRIS: kode contoh "CONTOH", nominal, hitung mundur 15 menit, simulasi lunas
+- QRIS: nominal, hitung mundur 15 menit, tombol "Saya sudah membayar"
 - Pesanan: riwayat + filter status, detail dengan timeline pengiriman, modal konfirmasi terima
 - Akun: profil, alamat (tambah/ubah/hapus lewat modal)
 
 **Admin** (shell sendiri: header ringkas + sidebar)
 - Dashboard: 5 KPI, grafik penjualan 7 hari, stok per kategori, stok kritis, pesanan terbaru, aktivitas
-- Inventaris: tabel 16 produk + filter, aksi Detail/Edit/Restock/Hapus, modal tambah/edit produk (validasi foto 2 MB), modal barang masuk, histori barang masuk
-- Paket/Bundling: tabel 6 paket (harga normal, harga paket, hemat, stok, beranda), modal buat/edit paket dengan pemilih isi
+- Kelola Pesanan: daftar seluruh pesanan, filter status, cari kode/pembeli, input resi (Diproses → Dalam Pengiriman), batalkan pesanan belum dibayar
+- Inventaris: tabel produk + filter, aksi Detail/Edit/Restock/Hapus, modal tambah/edit produk (validasi foto 2 MB), modal barang masuk, histori barang masuk
+- Paket/Bundling: tabel paket (harga normal, harga paket, hemat, stok, beranda), modal buat/edit paket dengan pemilih isi
 - Barang Keluar Non-Penjualan: KPI, filter tanggal & produk, tabel, modal pencatatan
-- Laporan: 5 tab (mutasi, barang masuk, penjualan, barang keluar, omset bulanan) dengan filter dan ekspor demo
+- Laporan: 5 tab (mutasi, barang masuk, penjualan, barang keluar, omset bulanan) dengan filter dan ekspor Excel (`.xlsx`)
 - Profil Administrator: nama tampilan + aktivitas terakhir
 
 ## Rute
@@ -90,7 +95,7 @@ Folder `.npm-cache/` sudah masuk `.gitignore`.
 | `/keranjang` · `/checkout` · `/beli-sekarang` · `/bayar/:kode` | pembeli | keranjang, checkout, beli sekarang, QRIS |
 | `/pesanan` · `/pesanan/:kode` | pembeli | riwayat & detail pesanan |
 | `/profil` · `/alamat` (alias `/akun`) | pembeli | akun |
-| `/admin` · `/admin/inventaris` · `/admin/paket` · `/admin/barang-keluar` · `/admin/laporan` · `/admin/profil` | admin | dashboard & modul admin |
+| `/admin` · `/admin/pesanan` · `/admin/inventaris` · `/admin/paket` · `/admin/barang-keluar` · `/admin/laporan` · `/admin/profil` | admin | dashboard & modul admin |
 | `*` | — | 404 |
 
 ## Aturan bisnis yang berjalan
@@ -118,7 +123,6 @@ src/
 ├─ context/       AuthContext · CartContext
 ├─ hooks/         useAsync · useReducedMotion · useSmoothScroll · useTambahKeranjang · useCountdown
 ├─ lib/           api · format · cn · konstanta · viewTransition
-├─ mocks/         seed (22 produk, 6 paket, mutasi, omset) · handlers (router tiruan)
 ├─ pages/         beranda · katalog · produk · auth · keranjang · checkout · pesanan · akun · admin
 ├─ styles/        index.css (token @theme)
 └─ types/         api · models
@@ -133,7 +137,6 @@ src/
 | Berkas | Fungsi |
 |---|---|
 | `tools/ukur.py` | Mengukur warna & batas elemen dari JPG prototype (`probe`, `baris`, `kolom`) |
-| `tools/pratinjau.html` | Menyalin ke `public/` lalu dipakai untuk membuka halaman dengan sesi demo saat mengambil tangkapan layar. **Salin sebelum `npm run build`** karena `preview` menyajikan `dist/`. |
 
 ---
 
@@ -148,7 +151,7 @@ src/
 
 `ProductImage` otomatis memakai ilustrasi kategori bila berkas produk tidak ditemukan. Path dari backend (`/uploads/...`) otomatis diberi prefiks `VITE_API_URL`.
 
-> TODO D11: data seed mengikuti prototype (22 produk). Bila dosen meminta data skenario sidang, tukar di `src/mocks/seed.ts` saja.
+> Data produk, paket, varian, dan akun awal dikelola lewat `Database/seed-data.sql`.
 
 ---
 
