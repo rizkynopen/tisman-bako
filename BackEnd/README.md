@@ -71,7 +71,9 @@ tembakau. Belum ada alamat/pesanan/mutasi.
   `PATCH|DELETE /api/admin/produk/{id}`, `POST|GET /api/admin/barang-masuk`,
   `POST|GET /api/admin/barang-keluar`, `GET|POST /api/admin/paket`,
   `PATCH|DELETE /api/admin/paket/{id}`, `GET /api/admin/laporan`,
-  `GET /api/admin/laporan/omset`
+  `GET /api/admin/laporan/omset`, `GET /api/admin/pesanan`,
+  `GET /api/admin/pesanan/{kode}`, `PATCH /api/admin/pesanan/{kode}/resi`,
+  `POST /api/admin/pesanan/{kode}/batalkan`
 
 ## Aturan yang sudah diimplementasikan
 
@@ -89,6 +91,12 @@ tembakau. Belum ada alamat/pesanan/mutasi.
 - Admin: CRUD produk, barang masuk/keluar (stok + mutasi + `dicatatOleh`),
   CRUD paket, dashboard, laporan mutasi (dengan `sisa_stok`), laporan omset 6
   bulan (dari pembayaran `Berhasil`, tanpa ongkos kirim).
+- Admin **Kelola Pesanan**: daftar seluruh pesanan (filter status, cari kode /
+  nama / email pembeli), detail pesanan, input nomor resi untuk pesanan
+  `Diproses` yang sudah dibayar (`Berhasil`) → status `Dalam Pengiriman`, dan
+  batalkan pesanan yang masih `Menunggu Pembayaran` (pembayaran ditandai
+  `Kedaluwarsa`). Status `Selesai` tetap hanya lewat konfirmasi pembeli atau
+  otomatis 7 hari setelah resi; admin tidak bisa melompati status berjenjang.
 - Stok paket disinkronkan dari komponen: `MIN(FLOOR(stok komponen / qty))`.
 
 ## Kinerja (penting)
@@ -99,14 +107,12 @@ tembakau. Belum ada alamat/pesanan/mutasi.
 - Endpoint publik (`/beranda`, `/produk`, `/produk/{id}`, `/paket`, `/paket/{id}`)
   memakai **cache in-memory 60 detik**. Cache dibuang otomatis ketika produk,
   paket, stok, atau pembayaran berubah, sehingga data tetap segar.
-- Project Supabase saat ini berada di region **EU (eu-west-1)**. Dari lokasi
-  pengembangan, satu round-trip SQL memakan ±200–500 ms. Akibatnya halaman yang
-  datanya belum ada di cache (login, admin, pesanan/alamat) masih bisa 1–4 detik.
-  Solusi paling efektif: buat project Supabase baru di region **Singapore**,
-  jalankan ulang berkas SQL (skema awal → patch 1 → patch 2 → patch 3 → seed),
-  lalu ganti `DATABASE_URL` di `BackEnd/.env` dengan connection string project
-  baru dan restart backend. Data sekarang masih seed minimal sehingga mudah
-  dipindahkan.
+- Region Supabase sangat memengaruhi kecepatan: project di **EU (eu-west-1)**
+  memberi round-trip SQL ±200–500 ms, sehingga halaman yang datanya belum
+  ter-cache bisa 1–4 detik. Project saat ini sudah memakai region **Singapore
+  (ap-southeast-1)**. Jika memakai project baru, jalankan berkas SQL berurutan
+  (skema awal → patch 1 → patch 2 → patch 3 → seed), ganti `DATABASE_URL` di
+  `BackEnd/.env`, lalu restart backend.
 
 ## Uji integrasi
 
@@ -123,8 +129,6 @@ Uji memakai satu transaksi yang di-rollback sehingga data demo tidak berubah
 
 - **Keranjang UI masih localStorage**; backend baru menyediakan `GET /api/keranjang`,
   belum ada endpoint tulis keranjang dan `CartContext` belum dipindah ke API.
-- **Halaman/endpoint admin kelola pesanan & input resi** belum ada (menu admin
-  di frontend baru 5 menu; use case UC-12 belum punya layar).
 - Upload foto & ekspor `.xlsx` belum (frontend juga belum mengirim/memanggil).
 - QRIS masih simulasi; email OTP belum tersambung; ongkir masih zona statis
   (`28111`: J&T 10.000/JNE 12.000; lainnya 12.000/14.000).

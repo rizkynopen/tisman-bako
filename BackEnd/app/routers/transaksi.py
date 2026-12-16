@@ -224,9 +224,11 @@ SELECT p.transaksiid AS kode, p.userid, p.statuspesanan AS status,
        p.nomorresi AS nomor_resi, p.tanggalresidiinput AS tanggal_resi,
        p.tanggaltransaksi AS dibuat,
        a.alamatlengkap, a.kotakabupaten, a.kodepos,
+       u.namalengkap AS nama_pembeli, u.email AS email_pembeli,
        pb.bataswaktu15menit AS batas, pb.statuspembayaran AS status_bayar
 FROM pesananentity p
 JOIN alamatentity a ON a.alamatid = p.alamatpengirimanid
+JOIN userentity u ON u.userid = p.userid
 LEFT JOIN pembayaranentity pb ON pb.transaksiid = p.transaksiid
 """
 
@@ -315,6 +317,10 @@ def _peta_pesanan(con, rows: list[dict]) -> list[dict]:
                 "dibuat_at": iso(r["dibuat"]),
                 "batas_bayar_at": iso(r["batas"] or r["dibuat"]),
                 "nomor_resi": r["nomor_resi"],
+                "tanggal_resi": iso(r["tanggal_resi"]),
+                "status_pembayaran": r["status_bayar"],
+                "nama_pembeli": r["nama_pembeli"],
+                "email_pembeli": r["email_pembeli"],
                 "item": item_per.get(r["kode"], []) + opsi_per.get(r["kode"], []),
             }
         )

@@ -5,10 +5,11 @@ import { PageSkeleton } from "@/components/ui/State";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
 
-type Ikon = "grid" | "box" | "bag" | "keluar" | "file";
+type Ikon = "grid" | "box" | "bag" | "keluar" | "file" | "pesan";
 
 const MENU: { to: string; label: string; akhir?: boolean; ikon: Ikon }[] = [
   { to: "/admin", label: "Dashboard", akhir: true, ikon: "grid" },
+  { to: "/admin/pesanan", label: "Kelola Pesanan", ikon: "pesan" },
   { to: "/admin/inventaris", label: "Inventaris Produk", ikon: "box" },
   { to: "/admin/paket", label: "Paket / Bundling", ikon: "bag" },
   { to: "/admin/barang-keluar", label: "Barang Keluar Non-Penjualan", ikon: "keluar" },
@@ -55,6 +56,12 @@ function IkonMenu({ jenis }: { jenis: Ikon }) {
         <g {...umum}>
           <path d="M7 3h7l4 4v14H7z" />
           <path d="M14 3v4h4M10 13h6M10 17h6" />
+        </g>
+      ) : null}
+      {jenis === "pesan" ? (
+        <g {...umum}>
+          <rect x="5" y="4" width="14" height="16" rx="2" />
+          <path d="M9 9h6M9 13h6M9 17h4" />
         </g>
       ) : null}
     </svg>

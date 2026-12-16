@@ -152,6 +152,14 @@ export interface Pesanan {
   item: ItemPesanan[];
 }
 
+/** Pesanan pada panel admin (termasuk data pembeli & status pembayaran). */
+export interface PesananAdmin extends Pesanan {
+  status_pembayaran: string;
+  nama_pembeli: string;
+  email_pembeli: string;
+  tanggal_resi: string | null;
+}
+
 export interface InstruksiPembayaran {
   kode: string;
   total: number;

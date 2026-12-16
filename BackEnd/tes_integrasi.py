@@ -221,6 +221,96 @@ try:
     r, b = panggil(klien_admin, "GET", "/api/admin/dashboard")
     cek("dashboard admin", r.status_code == 200 and "kpi" in b.get("data", {}), str(b)[:120])
 
+    # ---------------- admin kelola pesanan & resi ----------------
+    r, b = panggil(
+        klien_budi,
+        "POST",
+        "/api/checkout/pesanan",
+        json={
+            "items": [{"produk_id": 2, "varian_id": None, "qty": 1}],
+            "kurir": "JNE Reguler",
+            "kode_pos": "28111",
+            "alamat": "Jalan Uji No. 2, Pekanbaru 28111",
+            "alamat_id": alamat_id,
+            "setuju_tnc": True,
+        },
+    )
+    kode_bayar = b.get("data", {}).get("kode")
+    r, b = panggil(klien_budi, "POST", f"/api/pembayaran/{kode_bayar}/simulasi-lunas")
+    cek("pesanan kedua dibayar", r.status_code == 200 and bool(kode_bayar), str(b)[:120])
+
+    r, b = panggil(klien_admin, "GET", "/api/admin/pesanan")
+    daftar_pesanan = b.get("data", [])
+    target = next((p for p in daftar_pesanan if p["kode"] == kode_bayar), {})
+    cek(
+        "admin melihat daftar pesanan + data pembeli",
+        r.status_code == 200
+        and target.get("nama_pembeli") == "Uji Coba"
+        and target.get("status_pembayaran") == "Berhasil"
+        and target.get("status") == "Diproses",
+        str(target)[:220],
+    )
+    r, b = panggil(
+        klien_admin,
+        "PATCH",
+        f"/api/admin/pesanan/{kode_bayar}/resi",
+        json={"nomor_resi": "  "},
+        expect=(422,),
+    )
+    cek("resi kosong ditolak", r.status_code == 422 and "wajib diisi" in b.get("message", ""), str(b)[:120])
+    r, b = panggil(
+        klien_admin,
+        "PATCH",
+        f"/api/admin/pesanan/{kode_bayar}/resi",
+        json={"nomor_resi": "JNE-TEST-01"},
+    )
+    cek(
+        "admin input resi -> Dalam Pengiriman",
+        r.status_code == 200
+        and b["data"]["status"] == "Dalam Pengiriman"
+        and b["data"]["nomor_resi"] == "JNE-TEST-01",
+        str(b)[:200],
+    )
+    r, b = panggil(
+        klien_admin,
+        "PATCH",
+        f"/api/admin/pesanan/{kode_bayar}/resi",
+        json={"nomor_resi": "JNE-TEST-02"},
+        expect=(409,),
+    )
+    cek("input resi ulang ditolak", r.status_code == 409, str(b)[:120])
+    r, b = panggil(klien_budi, "POST", f"/api/pesanan/{kode_bayar}/terima")
+    cek("pembeli konfirmasi setelah resi admin", r.status_code == 200, str(b)[:120])
+    r, b = panggil(klien_budi, "GET", f"/api/pesanan/{kode_bayar}")
+    cek("pesanan selesai setelah konfirmasi", r.status_code == 200 and b["data"]["status"] == "Selesai", str(b)[:120])
+
+    r, b = panggil(
+        klien_budi,
+        "POST",
+        "/api/checkout/pesanan",
+        json={
+            "items": [{"produk_id": 2, "varian_id": None, "qty": 1}],
+            "kurir": "JNE Reguler",
+            "kode_pos": "28111",
+            "alamat": "Jalan Uji No. 2, Pekanbaru 28111",
+            "alamat_id": alamat_id,
+            "setuju_tnc": True,
+        },
+    )
+    kode_batal = b.get("data", {}).get("kode")
+    r, b = panggil(klien_admin, "POST", f"/api/admin/pesanan/{kode_batal}/batalkan")
+    cek(
+        "admin batalkan pesanan belum dibayar",
+        r.status_code == 200
+        and b["data"]["status"] == "Dibatalkan"
+        and b["data"]["status_pembayaran"] == "Kedaluwarsa",
+        str(b)[:200],
+    )
+    r, b = panggil(klien_admin, "GET", "/api/admin/pesanan", params={"status": "Dibatalkan"})
+    cek("filter status Dibatalkan", r.status_code == 200 and [p["kode"] for p in b["data"]] == [kode_batal], str(b)[:160])
+    r, b = panggil(klien_admin, "GET", "/api/admin/pesanan", params={"q": "Uji Coba"})
+    cek("pencarian nama pembeli", r.status_code == 200 and len(b["data"]) >= 3, str(len(b.get("data") or [])))
+
     # ---------------- OTP & reset password ----------------
     klien_lupa = TestClient(app)
     r, b = panggil(klien_lupa, "POST", "/api/auth/otp/request", json={"email": email})

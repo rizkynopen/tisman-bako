@@ -21,6 +21,7 @@ import { NotFoundPage } from "@/pages/PlaceholderPage";
 const DashboardPage = lazy(() =>
   import("@/pages/admin/DashboardPage").then((m) => ({ default: m.DashboardPage })),
 );
+const AdminPesananPage = lazy(() => import("@/pages/admin/AdminPesananPage"));
 const CheckoutPage = lazy(() => import("@/pages/checkout/CheckoutPage"));
 const PembayaranPage = lazy(() => import("@/pages/checkout/PembayaranPage"));
 const InventarisPage = lazy(() => import("@/pages/admin/InventarisPage"));
@@ -80,6 +81,7 @@ export const router = createBrowserRouter([
         element: <AdminLayout />,
         children: [
           { index: true, element: <DashboardPage /> },
+          { path: "pesanan", element: <AdminPesananPage /> },
           { path: "inventaris", element: <InventarisPage /> },
           { path: "paket", element: <PaketAdminPage /> },
           { path: "barang-keluar", element: <BarangKeluarPage /> },

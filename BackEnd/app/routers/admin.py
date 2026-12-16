@@ -23,7 +23,7 @@ from ..mappers import (
 )
 from ..security import current_admin
 from ..stok import sinkron_stok_paket
-from .transaksi import jalankan_tugas_otomatis
+from .transaksi import PESANAN_SELECT, _peta_pesanan, jalankan_tugas_otomatis
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 JAKARTA = ZoneInfo("Asia/Jakarta")
@@ -86,6 +86,10 @@ class PaketPatchIn(BaseModel):
     status: str | None = None
     tampil_beranda: bool | None = None
     item: list[ItemPaketIn] | None = None
+
+
+class ResiIn(BaseModel):
+    nomor_resi: str = ""
 
 
 # -------------------------------------------------------------------- helper
@@ -710,6 +714,137 @@ def hapus_paket(paket_id: int, user: dict = Depends(current_admin), con=Depends(
         execute(con, "DELETE FROM produkentity WHERE produkid = %s", (produk_id,))
     sinkron_stok_paket(con)
     return ok(None, message="Paket dihapus.")
+
+
+# ------------------------------------------------------------ kelola pesanan
+
+@router.get("/pesanan")
+def daftar_pesanan_admin(
+    status: str | None = None,
+    q: str | None = None,
+    user: dict = Depends(current_admin),
+    con=Depends(get_db),
+):
+    jalankan_tugas_otomatis(con)
+    rows = fetch_rows(
+        con,
+        PESANAN_SELECT + " ORDER BY p.tanggaltransaksi DESC, p.transaksiid DESC",
+    )
+    data = _peta_pesanan(con, rows)
+    if status:
+        data = [d for d in data if d["status"] == status]
+    kata = (q or "").strip().lower()
+    if kata:
+        data = [
+            d
+            for d in data
+            if kata in d["kode"].lower()
+            or kata in (d.get("nama_pembeli") or "").lower()
+            or kata in (d.get("email_pembeli") or "").lower()
+        ]
+    return ok(data)
+
+
+@router.get("/pesanan/{kode}")
+def detail_pesanan_admin(
+    kode: str,
+    user: dict = Depends(current_admin),
+    con=Depends(get_db),
+):
+    jalankan_tugas_otomatis(con)
+    rows = fetch_rows(con, PESANAN_SELECT + " WHERE p.transaksiid = %s", (kode,))
+    if not rows:
+        raise ApiError(404, "Pesanan tidak ditemukan.")
+    return ok(_peta_pesanan(con, rows)[0])
+
+
+@router.patch("/pesanan/{kode}/resi")
+def input_resi(
+    kode: str,
+    payload: ResiIn,
+    user: dict = Depends(current_admin),
+    con=Depends(get_db),
+):
+    jalankan_tugas_otomatis(con)
+    resi = (payload.nomor_resi or "").strip()
+    if not resi:
+        raise ApiError(422, "Nomor resi pengiriman wajib diisi")
+
+    r = fetch_one(
+        con,
+        """
+        SELECT p.statuspesanan AS status, pb.statuspembayaran AS status_bayar
+        FROM pesananentity p
+        JOIN pembayaranentity pb ON pb.transaksiid = p.transaksiid
+        WHERE p.transaksiid = %s
+        FOR UPDATE OF p
+        """,
+        (kode,),
+    )
+    if not r:
+        raise ApiError(404, "Pesanan tidak ditemukan.")
+    if r["status"] == "Menunggu Pembayaran" or r["status_bayar"] != "Berhasil":
+        raise ApiError(409, "Pesanan belum dibayar lunas.")
+    if r["status"] == "Dalam Pengiriman":
+        raise ApiError(409, "Pesanan sudah dalam pengiriman.")
+    if r["status"] == "Selesai":
+        raise ApiError(409, "Pesanan sudah selesai.")
+    if r["status"] == "Dibatalkan":
+        raise ApiError(409, "Pesanan sudah dibatalkan.")
+    if r["status"] != "Diproses":
+        raise ApiError(409, "Status pesanan tidak dapat diubah.")
+
+    cur = execute(
+        con,
+        """
+        UPDATE pesananentity
+        SET nomorresi = %s, tanggalresidiinput = now(), statuspesanan = 'Dalam Pengiriman'
+        WHERE transaksiid = %s AND statuspesanan = 'Diproses'
+        """,
+        (resi, kode),
+    )
+    if cur.rowcount == 0:
+        raise ApiError(409, "Status pesanan sudah berubah.")
+    rows = fetch_rows(con, PESANAN_SELECT + " WHERE p.transaksiid = %s", (kode,))
+    return ok(_peta_pesanan(con, rows)[0])
+
+
+@router.post("/pesanan/{kode}/batalkan")
+def batalkan_pesanan_admin(
+    kode: str,
+    user: dict = Depends(current_admin),
+    con=Depends(get_db),
+):
+    jalankan_tugas_otomatis(con)
+    r = fetch_one(
+        con,
+        """
+        SELECT p.statuspesanan AS status, pb.statuspembayaran AS status_bayar
+        FROM pesananentity p
+        JOIN pembayaranentity pb ON pb.transaksiid = p.transaksiid
+        WHERE p.transaksiid = %s
+        FOR UPDATE OF p
+        """,
+        (kode,),
+    )
+    if not r:
+        raise ApiError(404, "Pesanan tidak ditemukan.")
+    if r["status"] != "Menunggu Pembayaran":
+        raise ApiError(409, "Hanya pesanan yang menunggu pembayaran yang dapat dibatalkan.")
+    if r["status_bayar"] == "Berhasil":
+        raise ApiError(409, "Pesanan sudah dibayar.")
+    execute(
+        con,
+        "UPDATE pesananentity SET statuspesanan = 'Dibatalkan' WHERE transaksiid = %s",
+        (kode,),
+    )
+    execute(
+        con,
+        "UPDATE pembayaranentity SET statuspembayaran = 'Kedaluwarsa' WHERE transaksiid = %s AND statuspembayaran = 'Menunggu'",
+        (kode,),
+    )
+    rows = fetch_rows(con, PESANAN_SELECT + " WHERE p.transaksiid = %s", (kode,))
+    return ok(_peta_pesanan(con, rows)[0], message="Pesanan dibatalkan.")
 
 
 # ------------------------------------------------------------------- laporan
