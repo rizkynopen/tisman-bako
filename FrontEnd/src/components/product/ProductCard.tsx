@@ -11,6 +11,8 @@ import type { KategoriRingkas, Produk } from "@/types/models";
 export function ProductCard({ produk, className }: { produk: Produk; className?: string }) {
   const tambahKeKeranjang = useTambahKeranjang();
   const habis = produk.stok <= 0;
+  // Produk bervarian: tombol + Tambah memakai varian tersedia pertama.
+  const varianDefault = produk.varian.find((v) => v.stok > 0) ?? produk.varian[0] ?? null;
 
   return (
     <article
@@ -54,7 +56,7 @@ export function ProductCard({ produk, className }: { produk: Produk; className?:
           </Link>
           <Button
             ukuran="sm"
-            onClick={() => tambahKeKeranjang(produk)}
+            onClick={() => tambahKeKeranjang(produk, varianDefault)}
             disabled={habis}
             aria-disabled={habis}
             aria-label={habis ? `${produk.nama} stok habis` : `Tambahkan ${produk.nama} ke keranjang`}

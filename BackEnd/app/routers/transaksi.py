@@ -133,24 +133,39 @@ def _siapkan_baris(con, b: BarisIn, periksa_stok: bool) -> dict:
     elif jumlah_varian > 0:
         nama_varian = (b.varian_nama or "").strip()
         if not nama_varian:
-            raise ApiError(422, "Pilih varian produk terlebih dahulu.")
-        bagian = [x.strip() for x in nama_varian.split("·")]
-        berat = bagian[0] if bagian else ""
-        rasa = bagian[1] if len(bagian) > 1 else ""
-        v = fetch_one(
-            con,
-            """
-            SELECT varianid AS id, berat, rasa, harga, stok, isaktif AS aktif
-            FROM produkvarianentity
-            WHERE produkid = %s AND isaktif = true
-              AND lower(coalesce(berat, '')) = lower(%s)
-              AND lower(coalesce(rasa, '')) = lower(%s)
-            LIMIT 1
-            """,
-            (int(p["id"]), berat, rasa),
-        )
-        if not v:
-            raise ApiError(422, "Varian produk tidak ditemukan.")
+            # Item dari tombol "+ Tambah" di kartu produk (atau keranjang lama)
+            # belum memilih varian: pilih varian aktif yang tersedia secara otomatis.
+            v = fetch_one(
+                con,
+                """
+                SELECT varianid AS id, berat, rasa, harga, stok, isaktif AS aktif
+                FROM produkvarianentity
+                WHERE produkid = %s AND isaktif = true
+                ORDER BY (stok > 0) DESC, varianid
+                LIMIT 1
+                """,
+                (int(p["id"]),),
+            )
+            if not v:
+                raise ApiError(422, "Varian produk tidak tersedia.")
+        else:
+            bagian = [x.strip() for x in nama_varian.split("·")]
+            berat = bagian[0] if bagian else ""
+            rasa = bagian[1] if len(bagian) > 1 else ""
+            v = fetch_one(
+                con,
+                """
+                SELECT varianid AS id, berat, rasa, harga, stok, isaktif AS aktif
+                FROM produkvarianentity
+                WHERE produkid = %s AND isaktif = true
+                  AND lower(coalesce(berat, '')) = lower(%s)
+                  AND lower(coalesce(rasa, '')) = lower(%s)
+                LIMIT 1
+                """,
+                (int(p["id"]), berat, rasa),
+            )
+            if not v:
+                raise ApiError(422, "Varian produk tidak ditemukan.")
 
     harga = angka(v["harga"]) if v else angka(p["harga"])
     stok = int(v["stok"]) if v else int(p["stok"])

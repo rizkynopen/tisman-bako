@@ -107,9 +107,20 @@ try:
         "POST",
         "/api/checkout/ringkasan",
         json={"items": [{"produk_id": 1, "varian_id": None, "qty": 1}], "kurir": "J&T Reguler", "kode_pos": "28111"},
+    )
+    cek(
+        "varian kosong memakai varian tersedia",
+        r.status_code == 200 and b["data"]["subtotal"] == 45000,
+        str(b)[:160],
+    )
+    r, b = panggil(
+        klien_budi,
+        "POST",
+        "/api/checkout/ringkasan",
+        json={"items": [{"produk_id": 1, "varian_id": 999999, "qty": 1}], "kurir": "J&T Reguler", "kode_pos": "28111"},
         expect=(422,),
     )
-    cek("varian tanpa id/nama ditolak", r.status_code == 422, str(b)[:120])
+    cek("varian_id tidak dikenal ditolak", r.status_code == 422, str(b)[:120])
 
     items = [
         {"produk_id": 1, "varian_id": 1, "qty": 1},
