@@ -26,7 +26,7 @@ Dokumen ini mencatat apa yang perlu **ditambahkan atau diubah** pada Class Diagr
 | 8 | Tabel `RiwayatPasswordEntity` | Lupa Password: password baru ≠ yang **pernah** dipakai |
 | 9 | `UserEntity` + `fotoProfil` | Halaman Profil menyebut foto profil JPG/PNG maks 2 MB |
 | 10 | Tabel `OpsiKeranjangEntity`, `OpsiPesananEntity` | Komponen tambahan opsional (Papir Reguler, Filter Karbon) di Keranjang, Beli Sekarang, Checkout |
-| 11 | `seed-data.sql`: 2 akun, 2 alamat, 22 produk, 6 varian, 6 paket, 1 pesanan, 1 pembayaran, 7 mutasi | Data demo agar layar sama dengan desain |
+| 11 | `seed-data.sql` (minimal): 2 akun demo, 1 produk per kategori + varian tembakau + 1 paket; tanpa alamat/pesanan/mutasi | Data awal bersih agar katalog tetap terisi satu contoh per kategori |
 
 ---
 
@@ -149,7 +149,7 @@ users                + foto_profil
 | **`alasan` barang keluar** | Tetap memakai `MutasiStokEntity.keterangan`; layar Barang Keluar membaca dari mutasi, bukan `BarangNonPenjualanEntity` |
 | **Stok paket & subtotal** | Sengaja tidak disimpan — selalu dihitung backend |
 | **`opsiTambahan`** | ✅ Sudah ditambah (patch 2); backend perlu menyimpan opsi saat keranjang, checkout, dan memotong stok opsi saat pembayaran berhasil |
-| **Seed data** | ✅ Ada di `seed-data.sql`. Catatan: laporan omset dihitung dari pembayaran `Berhasil`; seed hanya punya 1 pembayaran (Rp100.000, Nov 2026), jadi grafik omset tidak menampilkan angka demo statis 6 bulan |
+| **Seed data** | ✅ Ada di `seed-data.sql` versi minimal: 2 akun demo, 1 produk per kategori (Tembakau, Papir, Filter, Aksesori, Paket), 4 varian tembakau, 1 paket. Tanpa alamat, pesanan, pembayaran, mutasi. Laporan omset kosong sampai ada transaksi nyata. Versi demo lengkap (22 produk, 6 paket, TRX-2026001) ada di riwayat git commit `09b9d0d` |
 
 ---
 
