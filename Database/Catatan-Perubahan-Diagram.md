@@ -40,14 +40,16 @@ Dokumen ini mencatat apa yang perlu **ditambahkan atau diubah** pada Class Diagr
 
 > **Keputusan penting untuk paket:** setiap paket tetap punya **satu baris `ProdukEntity` berkategori `Paket`** (dipakai kartu katalog, keranjang, dan pesanan karena frontend mengirim `produk_id`), lalu rinciannya disimpan di `PaketEntity` + `PaketItemEntity`. Tulis ini sebagai catatan di dekat `PaketEntity` pada diagram.
 
-### 2.2 Entitas yang sudah ada di SQL awal tetapi belum digambar
+### 2.2 Entitas item di `diagram.md` terbaru (16 Des 2026)
 
-| Entity | Atribut |
-|---|---|
-| **ItemKeranjangEntity** | `itemKeranjangID`, `keranjangID`, `produkID`, `jumlah`, `varianBerat`, `varianRasa`, **`varianID`** |
-| **ItemPesananEntity** | `itemPesananID`, `transaksiID`, `produkID`, `namaProduk`, `hargaSatuan`, `jumlah`, `varianBerat`, `varianRasa`, **`varianID`** |
+`diagram.md` sudah memuat `ItemKeranjangEntity` dan `ItemPesananEntity`, jadi keduanya **tidak perlu ditambah lagi** ke class diagram. Yang belum lengkap hanya atributnya dibanding SQL:
 
-Disarankan ditambahkan karena kedua relasi berikut di class diagram baru terwakili oleh asosiasi langsung:
+| Entity | Sudah ada di diagram | Ada di SQL tetapi belum di diagram |
+|---|---|---|
+| **ItemKeranjangEntity** | `itemKeranjangID`, `keranjangID`, `produkID`, `jumlah` | `varianBerat`, `varianRasa` (SQL awal) · `varianID` (patch) |
+| **ItemPesananEntity** | `itemPesananID`, `transaksiID`, `produkID`, `jumlah`, `hargaSatuan` | `namaProduk`, `varianBerat`, `varianRasa` (SQL awal) · `varianID` (patch) |
+
+Kedua relasi berikut di class diagram kini terwakili lewat entity item tersebut:
 
 - KeranjangEntity 0..* ── 0..* ProdukEntity → lewat `ItemKeranjangEntity`
 - PesananEntity 0..* ── 1..* ProdukEntity → lewat `ItemPesananEntity`
@@ -68,6 +70,9 @@ Disarankan ditambahkan karena kedua relasi berikut di class diagram baru terwaki
 | PesananEntity | `ongkosKirim`, `tanggalResiDiinput` | sudah ada di SQL awal |
 | PembayaranEntity | `waktuBayar` | sudah ada di SQL awal |
 | MutasiStokEntity | `namaPemasok` | sudah ada di SQL awal |
+| PaketEntity | `produkID` (menunjuk baris produk paket) | patch |
+
+> `diagram.md` versi 16 Des 2026 sudah memuat `role`, `username`, `namaPenerima`, `nomorHpPenerima`, `fotoProduk`, `isAktif`, `ongkosKirim`, `tanggalResiDiinput`, `waktuBayar`, `namaPemasok`. Jadi baris "sudah ada di SQL awal" di atas tinggal sebagai catatan; yang **belum** digambar hanyalah kolom hasil patch (`ukuran`, `beratGram`, `varianID`, `dicatatOleh`, `fotoProfil`, `produkID` di BarangNonPenjualan, `PaketEntity`).
 
 ### 2.4 Relasi & multiplicity baru
 
