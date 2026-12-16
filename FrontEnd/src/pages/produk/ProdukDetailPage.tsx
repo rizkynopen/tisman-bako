@@ -123,6 +123,7 @@ export function ProdukDetailPage() {
       {
         kunci: `${produk.id}-${varian?.id ?? 0}`,
         produk_id: produk.id,
+        varian_id: varian?.id ?? null,
         nama: produk.nama,
         ukuran: produk.ukuran,
         varian: varian ? `${varian.berat} · ${varian.rasa}` : null,

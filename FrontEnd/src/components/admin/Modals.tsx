@@ -62,7 +62,7 @@ export function ModalProduk({
   const [ukuran, setUkuran] = useState(produk?.ukuran ?? "");
   const [harga, setHarga] = useState(produk ? String(produk.harga) : "");
   const [stok, setStok] = useState(produk ? String(produk.stok) : "0");
-  const [status, setStatus] = useState("aktif");
+  const [status, setStatus] = useState(produk?.is_aktif === false ? "nonaktif" : "aktif");
   const [deskripsi, setDeskripsi] = useState(produk?.deskripsi ?? "");
   const [galat, setGalat] = useState<string | null>(null);
   const [galatFoto, setGalatFoto] = useState<string | null>(null);
@@ -126,7 +126,7 @@ export function ModalProduk({
             onChange={(e) => setKategori(e.target.value as Kategori)}
             className="h-11 rounded-xl border border-border bg-field px-3 text-[13px] text-text focus-visible:border-accent/60 focus-visible:outline-none"
           >
-            {KATEGORI.map((k) => (
+            {KATEGORI.filter((k) => k !== "Paket").map((k) => (
               <option key={k} value={k}>
                 {k}
               </option>
@@ -297,7 +297,7 @@ export function ModalBuatPaket({
   const [deskripsi, setDeskripsi] = useState(paket?.deskripsi ?? "");
   const [isi, setIsi] = useState<Record<number, number>>(isiAwal);
   const [harga, setHarga] = useState(paket ? String(paket.harga_paket) : "");
-  const [status, setStatus] = useState("aktif");
+  const [status, setStatus] = useState(paket?.aktif === false ? "nonaktif" : "aktif");
   const [diBeranda, setDiBeranda] = useState(paket?.tampil_beranda ?? false);
   const [galat, setGalat] = useState<string | null>(null);
   const [galatFoto, setGalatFoto] = useState<string | null>(null);

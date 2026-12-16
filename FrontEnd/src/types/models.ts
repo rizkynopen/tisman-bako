@@ -32,6 +32,8 @@ export interface Produk {
   status_stok: StatusStok;
   foto: string;
   varian: Varian[];
+  /** Status aktif produk (hanya dikirim backend; data mock tidak memilikinya). */
+  is_aktif?: boolean;
 }
 
 export interface ItemPaket {
@@ -54,6 +56,8 @@ export interface Paket {
   tampil_beranda: boolean;
   foto: string;
   item: ItemPaket[];
+  /** Status aktif paket (hanya dikirim backend; data mock tidak memilikinya). */
+  aktif?: boolean;
 }
 
 export interface KategoriRingkas {

@@ -6,6 +6,7 @@ const KUNCI_KERANJANG = "tisman-bako.keranjang";
 export interface ItemKeranjangLokal {
   kunci: string;
   produk_id: number;
+  varian_id: number | null;
   nama: string;
   ukuran: string;
   varian: string | null;
@@ -62,6 +63,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         {
           kunci,
           produk_id: produk.id,
+          varian_id: varian?.id ?? null,
           nama: produk.nama,
           ukuran: produk.ukuran,
           varian: varian ? `${varian.berat} · ${varian.rasa}` : null,

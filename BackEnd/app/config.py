@@ -1,0 +1,47 @@
+"""Konfigurasi aplikasi: membaca BackEnd/.env dan variabel lingkungan."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
+
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
+
+COOKIE_NAME = os.getenv("SESSION_COOKIE", "tisman_session")
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "0").strip().lower() in ("1", "true", "yes")
+SESSION_MINUTES = 60
+
+# Verifikasi sertifikat TLS. Di jaringan dengan intercepting proxy (seperti mesin
+# pengembangan ini) verifikasi gagal, jadi default dev memakai SSL tanpa verifikasi.
+# Set DB_SSL_VERIFY=1 di produksi.
+DB_SSL_VERIFY = os.getenv("DB_SSL_VERIFY", "0").strip().lower() in ("1", "true", "yes")
+
+# OTP mode dev: kode tetap, dicetak ke log. Pada tahap ini email belum terhubung.
+OTP_DEV_CODE = os.getenv("OTP_DEV_CODE", "123456")
+
+SECRET_KEY = os.getenv("SECRET_KEY", "tisman-bako-dev-secret-change-me")
+
+
+def bagian_database() -> dict:
+    """Pecah DATABASE_URL menjadi parameter koneksi pg8000."""
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL belum diisi di BackEnd/.env")
+    url = urlsplit(DATABASE_URL)
+    if url.scheme not in ("postgres", "postgresql"):
+        raise RuntimeError("DATABASE_URL harus diawali postgresql://")
+    if not url.hostname:
+        raise RuntimeError("DATABASE_URL tidak memuat host database")
+    return {
+        "user": unquote(url.username or ""),
+        "password": unquote(url.password or ""),
+        "host": url.hostname,
+        "port": url.port or 5432,
+        "database": (url.path or "/postgres").lstrip("/") or "postgres",
+    }

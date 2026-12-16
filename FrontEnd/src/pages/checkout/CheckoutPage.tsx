@@ -47,7 +47,7 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
 
   const barisCheckout: BarisCheckout[] = itemAktif.map((i) => ({
     produk_id: i.produk_id,
-    varian_id: null,
+    varian_id: i.varian_id ?? null,
     qty: i.qty,
   }));
   const kunciRingkasan = `${JSON.stringify(barisCheckout)}|${kurir}|${kodePos}`;
@@ -88,12 +88,13 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
     try {
       const baris: BarisCheckout[] = itemAktif.map((i) => ({
         produk_id: i.produk_id,
-        varian_id: null,
+        varian_id: i.varian_id ?? null,
         qty: i.qty,
       }));
       const { data } = await api.post<{ kode: string; total: number }>("/checkout/pesanan", {
         items: baris,
         kurir,
+        alamat_id: alamatTerpilih?.id ?? null,
         alamat,
         kode_pos: kodePos,
         setuju_tnc: setuju,

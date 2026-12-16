@@ -1,0 +1,5 @@
+# Runtime backend Tisman Bako (Python 3.14)
+fastapi>=0.168,<1
+uvicorn>=0.57,<1
+pg8000>=1.31,<2
+python-dotenv>=1.2,<2

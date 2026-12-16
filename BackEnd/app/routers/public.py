@@ -1,0 +1,144 @@
+"""Endpoint publik: beranda, katalog produk, paket."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends
+
+from ..db import fetch_rows, fetch_value, get_db
+from ..errors import ApiError, ok
+from ..mappers import (
+    KATEGORI,
+    PRODUK_SELECT,
+    daftar_paket,
+    muat_varian,
+    produk_json,
+)
+
+router = APIRouter(tags=["publik"])
+
+HERO = {
+    "eyebrow": "Tembakau & perlengkapan racik",
+    "judul": "Racik yang pas,",
+    "judul_aksen": "kirim ke mana saja.",
+    "subjudul": "Stok real-time, bayar QRIS, pantau pengiriman sampai tiba.",
+}
+
+
+@router.get("/beranda")
+def beranda(con=Depends(get_db)):
+    jumlah_kategori = {
+        r["kategori"]: int(r["jumlah"])
+        for r in fetch_rows(
+            con,
+            "SELECT kategori, count(*) AS jumlah FROM produkentity WHERE isaktif = true GROUP BY kategori",
+        )
+    }
+    kategori = [{"nama": k, "jumlah": jumlah_kategori.get(k, 0)} for k in KATEGORI]
+
+    semua_varian = muat_varian(con)
+    pilihan = [
+        produk_json(r, semua_varian)
+        for r in fetch_rows(
+            con,
+            PRODUK_SELECT
+            + " WHERE p.isaktif = true AND p.kategori <> 'Paket' ORDER BY p.produkid LIMIT 5",
+        )
+    ]
+    koleksi = [
+        produk_json(r, semua_varian)
+        for r in fetch_rows(
+            con,
+            PRODUK_SELECT
+            + " WHERE p.isaktif = true AND p.kategori IN ('Papir', 'Filter') ORDER BY p.produkid LIMIT 5",
+        )
+    ]
+    paket = daftar_paket(con, "WHERE pk.isaktif = true AND pk.tampildiberanda = true")
+
+    return ok(
+        {
+            "hero": HERO,
+            "kategori": kategori,
+            "pilihan": pilihan,
+            "paket": paket,
+            "koleksi": koleksi,
+        }
+    )
+
+
+@router.get("/produk")
+def daftar_produk(
+    q: str = "",
+    kategori: str | None = None,
+    harga_min: int = 0,
+    harga_max: int = 0,
+    sort: str = "new",
+    page: int = 1,
+    per: int = 6,
+    con=Depends(get_db),
+):
+    page = max(1, page)
+    per = max(1, per)
+    syarat = ["p.isaktif = true"]
+    params: list = []
+    kata = q.strip()
+    if kata:
+        syarat.append("(p.namaproduk ILIKE %s OR coalesce(p.deskripsi, '') ILIKE %s)")
+        params += [f"%{kata}%", f"%{kata}%"]
+    if kategori:
+        syarat.append("p.kategori = %s")
+        params.append(kategori)
+    if harga_min > 0:
+        syarat.append("p.hargasatuan >= %s")
+        params.append(harga_min)
+    if harga_max > 0:
+        syarat.append("p.hargasatuan <= %s")
+        params.append(harga_max)
+    where_sql = " WHERE " + " AND ".join(syarat)
+
+    total = int(
+        fetch_value(
+            con,
+            "SELECT count(*) FROM produkentity p" + where_sql,
+            tuple(params),
+        )
+        or 0
+    )
+    urut = {
+        "low": "p.hargasatuan ASC, p.produkid ASC",
+        "high": "p.hargasatuan DESC, p.produkid DESC",
+        "new": "p.produkid DESC",
+    }.get(sort, "p.produkid DESC")
+    baris = fetch_rows(
+        con,
+        PRODUK_SELECT + where_sql + f" ORDER BY {urut} LIMIT %s OFFSET %s",
+        tuple(params + [per, (page - 1) * per]),
+    )
+    semua_varian = muat_varian(con)
+    data = [produk_json(r, semua_varian) for r in baris]
+    return ok(data, meta={"page": page, "per": per, "total": total})
+
+
+@router.get("/produk/{produk_id}")
+def detail_produk(produk_id: int, con=Depends(get_db)):
+    r = fetch_rows(
+        con,
+        PRODUK_SELECT + " WHERE p.produkid = %s AND p.isaktif = true",
+        (produk_id,),
+    )
+    if not r:
+        raise ApiError(404, "Produk tidak ditemukan.")
+    semua_varian = muat_varian(con)
+    return ok(produk_json(r[0], semua_varian))
+
+
+@router.get("/paket")
+def daftar_paket_publik(con=Depends(get_db)):
+    return ok(daftar_paket(con, "WHERE pk.isaktif = true"))
+
+
+@router.get("/paket/{paket_id}")
+def detail_paket(paket_id: int, con=Depends(get_db)):
+    hasil = daftar_paket(con, "WHERE pk.paketid = %s AND pk.isaktif = true", (paket_id,))
+    if not hasil:
+        raise ApiError(404, "Paket tidak ditemukan.")
+    return ok(hasil[0])

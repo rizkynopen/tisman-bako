@@ -33,6 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const keluar = useCallback(() => {
+    void api.post<null>("/auth/logout").catch(() => undefined);
     localStorage.removeItem(KUNCI_SESI);
     setUser(null);
   }, []);

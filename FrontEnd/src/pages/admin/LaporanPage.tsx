@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { DemoBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ErrorState, PageSkeleton } from "@/components/ui/State";
@@ -273,7 +272,6 @@ export default function LaporanPage() {
           <section className="rounded-2xl border border-border bg-surface p-5">
             <div className="flex items-center gap-2">
               <h2 className="font-display text-[15px] font-bold">Omset per bulan</h2>
-              <DemoBadge />
             </div>
             <div className="mt-6 flex h-[200px] items-end gap-5">
               {data.omset.bulan.map((titik) => (
@@ -281,7 +279,9 @@ export default function LaporanPage() {
                   <span className="text-[11px] text-muted">{ringkasNilai(titik.omset)}</span>
                   <div
                     className="w-full rounded-t-md bg-accent/85"
-                    style={{ height: `${(titik.omset / Math.max(...data.omset.bulan.map((b) => b.omset))) * 78}%` }}
+                    style={{
+                      height: `${(titik.omset / Math.max(1, ...data.omset.bulan.map((b) => b.omset))) * 78}%`,
+                    }}
                     aria-hidden="true"
                   />
                   <span className="text-[11px] text-muted">{labelSingkat(titik.bulan)}</span>
@@ -318,8 +318,8 @@ export default function LaporanPage() {
           </div>
 
           <p className="text-[11px] leading-relaxed text-muted">
-            Omset dihitung dari penjualan produk (jumlah × harga satuan) dan tidak termasuk ongkos kirim. Data
-            bulan sebelumnya adalah data demo. Pesanan yang dibayar di prototype ikut tercatat pada bulan berjalan.
+            Omset dihitung dari penjualan produk (jumlah × harga satuan) dan tidak termasuk ongkos kirim.
+            Data dihitung dari pembayaran berstatus Berhasil.
           </p>
         </>
       ) : null}

@@ -26,5 +26,11 @@ npm-debug.log*
 # os
 Thumbs.db
 
+# python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
 # referensi desain (ekstraksi zip prototype)
 .design-ref/

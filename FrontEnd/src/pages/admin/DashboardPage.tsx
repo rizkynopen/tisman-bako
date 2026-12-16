@@ -1,4 +1,3 @@
-import { DemoBadge } from "@/components/ui/Badge";
 import { ErrorState, PageSkeleton } from "@/components/ui/State";
 import { useAsync } from "@/hooks/useAsync";
 import { api } from "@/lib/api";
@@ -48,7 +47,7 @@ export function DashboardPage() {
     <div className="flex flex-col gap-5">
       <div>
         <h1 className="font-display text-[26px] font-extrabold tracking-tight">Dashboard</h1>
-        <p className="mt-1 text-[13px] text-muted">Ringkasan inventaris dan pesanan (data demo).</p>
+        <p className="mt-1 text-[13px] text-muted">Ringkasan inventaris dan pesanan.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -63,7 +62,6 @@ export function DashboardPage() {
         <section className="rounded-2xl border border-border bg-surface p-5">
           <div className="flex items-center gap-2">
             <h2 className="font-display text-[15px] font-bold">Penjualan 7 hari</h2>
-            <DemoBadge />
           </div>
           <div className="mt-5 flex h-[190px] items-end gap-3">
             {penjualan.map((titik) => (
