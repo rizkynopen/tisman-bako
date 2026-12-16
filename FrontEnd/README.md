@@ -73,6 +73,7 @@ terhubung.
 - Auth: masuk, daftar (validasi 21+), lupa password 3 langkah dengan OTP 6 kotak + hitung mundur 3 menit + kirim ulang
 - Keranjang: kosong & isi, stepper, Hapus, panel Ringkasan
 - Checkout: 4 tahap, alamat + badge utama, kurir J&T/JNE, QRIS, T&C, ringkasan
+- Alamat & registrasi: pemilih wilayah mencari kota/kecamatan/kode pos nyata (data lokal Indonesia), bukan input kode pos bebas
 - QRIS: gambar QR dari Midtrans (bila dikonfigurasi), nominal, hitung mundur 15 menit, tombol "Saya sudah membayar"
 - Pesanan: riwayat + filter status, detail dengan timeline pengiriman, modal konfirmasi terima
 - Akun: profil, alamat (tambah/ubah/hapus lewat modal)

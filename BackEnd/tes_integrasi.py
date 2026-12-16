@@ -114,8 +114,46 @@ try:
     alamat_id = b.get("data", {}).get("id")
     cek("tambah alamat", r.status_code == 200 and alamat_id is not None)
 
+    r, b = panggil(
+        klien_budi,
+        "POST",
+        "/api/alamat",
+        json={
+            "nama_penerima": "Uji Coba",
+            "no_hp": "081234567890",
+            "alamat_lengkap": "Jalan Uji No. 3",
+            "kota": "Pekanbaru",
+            "kode_pos": "99999",
+        },
+        expect=(422,),
+    )
+    cek("kode pos fiktif ditolak", r.status_code == 422, str(r.status_code))
+    r, b = panggil(
+        klien_budi,
+        "POST",
+        "/api/alamat",
+        json={
+            "nama_penerima": "Uji Coba",
+            "no_hp": "081234567890",
+            "alamat_lengkap": "Jalan Uji No. 4",
+            "kota": "Jakarta Selatan",
+            "kode_pos": "28111",
+        },
+        expect=(422,),
+    )
+    cek("kota dan kode pos tidak cocok ditolak", r.status_code == 422, str(r.status_code))
+
     # ---------------------------------------------------------- keranjang DB
     tamu = TestClient(app)
+    r, b = panggil(tamu, "GET", "/api/wilayah", params={"q": "28111", "limit": 5})
+    cek(
+        "pencarian wilayah kode pos nyata",
+        r.status_code == 200
+        and len(b["data"]) == 1
+        and b["data"][0]["kota"] == "Kota Pekanbaru"
+        and b["data"][0]["kode_pos"] == "28111",
+        str(b)[:160],
+    )
     r, b = panggil(tamu, "GET", "/api/opsi")
     cek(
         "daftar opsi dari database",

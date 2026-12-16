@@ -16,6 +16,7 @@ from ..mappers import FOTO_KATEGORI, FOTO_PLACEHOLDER, angka, iso
 from ..ongkir import OngkirError, hitung_tarif_rajaongkir
 from ..security import current_pembeli
 from ..stok import sinkron_stok_paket
+from ..wilayah import validasi as validasi_wilayah
 
 router = APIRouter(tags=["transaksi"])
 logger = logging.getLogger("tisman.transaksi")
@@ -413,7 +414,12 @@ def ringkasan(payload: RingkasanIn, user: dict = Depends(current_pembeli), con=D
     subtotal = _hitung_subtotal(baris)
     if not (payload.kode_pos or "").strip() or not (payload.kota or "").strip():
         raise ApiError(422, "Lengkapi kota dan kode pos alamat pengiriman.")
-    ongkir = hitung_ongkir(payload.kurir, payload.kode_pos, payload.kota, _berat_total(baris))
+    lokasi = validasi_wilayah(payload.kota, payload.kode_pos)
+    if lokasi is None:
+        raise ApiError(422, "Kota dan kode pos tidak sesuai dengan data wilayah Indonesia.")
+    ongkir = hitung_ongkir(
+        payload.kurir, payload.kode_pos, lokasi["kota"], _berat_total(baris)
+    )
     return ok({"subtotal": subtotal, "ongkir": ongkir, "total": subtotal + ongkir})
 
 
@@ -434,6 +440,10 @@ def buat_pesanan(payload: PesananIn, user: dict = Depends(current_pembeli), con=
     kota = (alamat["kotakabupaten"] or "").strip()
     if not kode_pos or not kota:
         raise ApiError(422, "Lengkapi kota dan kode pos alamat pengiriman.")
+    lokasi = validasi_wilayah(kota, kode_pos)
+    if lokasi is None:
+        raise ApiError(422, "Kota dan kode pos tidak sesuai dengan data wilayah Indonesia.")
+    kota = lokasi["kota"]
 
     baris = [_siapkan_baris(con, b, periksa_stok=True) for b in payload.items]
     subtotal = _hitung_subtotal(baris)

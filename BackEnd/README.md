@@ -68,7 +68,7 @@ tembakau. Seed tidak membuat alamat/pesanan/mutasi.
 
 - **Publik:** `GET /api/health`, `GET /api/beranda`, `GET /api/produk`,
   `GET /api/produk/{id}`, `GET /api/paket`, `GET /api/paket/{id}`,
-  `GET /api/opsi`
+  `GET /api/opsi`, `GET /api/wilayah?q=...&limit=...`
 - **Auth:** `POST /api/auth/login`, `POST /api/auth/logout`,
   `POST /api/auth/register`, `POST /api/auth/otp/request`,
   `POST /api/auth/otp/verify`, `POST /api/auth/password/reset`, `GET /api/auth/me`
@@ -95,6 +95,11 @@ tembakau. Seed tidak membuat alamat/pesanan/mutasi.
 - Sesi 60 menit (diperpanjang tiap aktivitas), logout menonaktifkan sesi.
 - Registrasi: centang usia 21+, email unik (case-insensitive), password ≥ 8,
   format HP, kota + kode pos; otomatis membuat alamat utama + riwayat password.
+  Kombinasi kota/kecamatan–kode pos divalidasi terhadap data wilayah lokal
+  (11.557 kombinasi, sumber cahya dsn/MIT; lihat `app/data/README.md`) sehingga
+  kode pos fiktif atau tidak cocok dengan kotanya ditolak di registrasi, simpan
+  alamat, dan checkout. Frontend hanya memberi pilihan dari hasil pencarian
+  `/api/wilayah` (tanpa memakai kuota RajaOngkir).
 - OTP 3 menit sekali pakai, disimpan sebagai hash; dikirim lewat SMTP (Gmail/
   Brevo). Tanpa konfigurasi SMTP, kode acak dicetak ke log server (dapat
   dipatok lewat `OTP_DEV_CODE` untuk pengujian); reset password menolak

@@ -3,18 +3,18 @@ import { Link, useNavigate } from "react-router-dom";
 import { AuthCard } from "@/components/layout/AuthCard";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, Input, InputPassword } from "@/components/ui/Input";
+import { PemilihWilayah } from "@/components/ui/PemilihWilayah";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 
 const POLA_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const POLA_HP = /^(\+62|0)8\d{8,11}$/;
-const POLA_POS = /^\d{5}$/;
 
 interface GalatForm {
   email?: string;
   no_hp?: string;
   password?: string;
-  kode_pos?: string;
+  wilayah?: string;
   usia?: string;
   umum?: string;
 }
@@ -46,9 +46,7 @@ export function DaftarPage() {
       !email.trim() ||
       !noHp.trim() ||
       !password ||
-      !alamat.trim() ||
-      !kota.trim() ||
-      !kodePos.trim()
+      !alamat.trim()
     ) {
       hasil.umum = "Data tidak lengkap atau email sudah terdaftar.";
       return hasil;
@@ -56,7 +54,9 @@ export function DaftarPage() {
     if (!POLA_EMAIL.test(email.trim())) hasil.email = "Format email tidak valid";
     if (password.length < 8) hasil.password = "Password minimal 8 karakter";
     if (!POLA_HP.test(noHp.trim())) hasil.no_hp = "Nomor HP tidak valid";
-    if (!POLA_POS.test(kodePos.trim())) hasil.kode_pos = "Kode pos harus 5 digit angka.";
+    if (!kota.trim() || !kodePos.trim()) {
+      hasil.wilayah = "Pilih kota/kecamatan/kode pos dari daftar.";
+    }
     return hasil;
   };
 
@@ -126,25 +126,15 @@ export function DaftarPage() {
           autoComplete="street-address"
           hint="Jalan, nomor rumah, RT/RW, kelurahan/kecamatan."
         />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input
-            label="Kota/Kabupaten"
-            wajib
-            value={kota}
-            onChange={(e) => setKota(e.target.value)}
-            autoComplete="address-level2"
-          />
-          <Input
-            label="Kode pos"
-            wajib
-            value={kodePos}
-            onChange={(e) => setKodePos(e.target.value)}
-            autoComplete="postal-code"
-            inputMode="numeric"
-            maxLength={5}
-            error={galat.kode_pos}
-          />
-        </div>
+        <PemilihWilayah
+          kota={kota}
+          kodePos={kodePos}
+          onChange={(kotaBaru, kodePosBaru) => {
+            setKota(kotaBaru);
+            setKodePos(kodePosBaru);
+          }}
+          galat={galat.wilayah}
+        />
 
         <Checkbox
           label="Saya berusia 21 tahun ke atas"

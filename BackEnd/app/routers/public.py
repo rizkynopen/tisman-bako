@@ -14,6 +14,7 @@ from ..mappers import (
     muat_varian,
     produk_json,
 )
+from .. import wilayah
 
 router = APIRouter(tags=["publik"])
 
@@ -23,6 +24,12 @@ HERO = {
     "judul_aksen": "kirim ke mana saja.",
     "subjudul": "Stok real-time, bayar QRIS, pantau pengiriman sampai tiba.",
 }
+
+
+@router.get("/wilayah")
+def cari_wilayah(q: str = "", limit: int = 10):
+    """Autocomplete kota/kecamatan/kode pos dari data wilayah lokal."""
+    return ok(wilayah.cari(q, limit))
 
 
 @router.get("/beranda")

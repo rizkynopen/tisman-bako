@@ -18,6 +18,7 @@ from ..mappers import (
     user_json,
 )
 from ..security import current_pembeli, current_user
+from ..wilayah import validasi as validasi_wilayah
 from .transaksi import BarisIn, _siapkan_baris
 
 router = APIRouter(tags=["akun"])
@@ -142,6 +143,8 @@ def tambah_alamat(
         raise ApiError(422, "Data alamat belum lengkap.")
     if not POLA_HP.match(no_hp):
         raise ApiError(422, "Nomor HP tidak valid")
+    if validasi_wilayah(kota, kode_pos) is None:
+        raise ApiError(422, "Kota dan kode pos tidak sesuai dengan data wilayah Indonesia.")
 
     user_id = int(user["id"])
     jumlah = int(fetch_value(con, "SELECT count(*) FROM alamatentity WHERE userid = %s", (user_id,)) or 0)
@@ -189,6 +192,8 @@ def ubah_alamat(
         raise ApiError(422, "Data alamat belum lengkap.")
     if not POLA_HP.match(no_hp):
         raise ApiError(422, "Nomor HP tidak valid")
+    if validasi_wilayah(kota, kode_pos) is None:
+        raise ApiError(422, "Kota dan kode pos tidak sesuai dengan data wilayah Indonesia.")
 
     label = payload.label if payload.label is not None else lama["label"]
     label = (label or "").strip() or None

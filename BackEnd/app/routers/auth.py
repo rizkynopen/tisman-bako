@@ -22,6 +22,7 @@ from ..security import (
     buat_sesi,
     current_user,
 )
+from ..wilayah import validasi as validasi_wilayah
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 logger = logging.getLogger("tisman.auth")
@@ -155,6 +156,8 @@ def register(payload: RegisterIn, con=Depends(get_db)):
         raise ApiError(422, "Nomor HP tidak valid")
     if not POLA_KODE_POS.match(kode_pos):
         raise ApiError(422, "Kode pos tidak valid.")
+    if validasi_wilayah(kota, kode_pos) is None:
+        raise ApiError(422, "Kota dan kode pos tidak sesuai dengan data wilayah Indonesia.")
     if fetch_value(con, "SELECT 1 FROM userentity WHERE lower(email) = lower(%s)", (email,)):
         raise ApiError(409, "Data tidak lengkap atau email sudah terdaftar.")
 

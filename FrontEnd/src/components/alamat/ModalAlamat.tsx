@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
+import { PemilihWilayah } from "@/components/ui/PemilihWilayah";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import type { Alamat } from "@/types/models";
@@ -102,13 +103,12 @@ export function ModalAlamat({
           value={form.alamat_lengkap}
           onChange={(e) => ubah("alamat_lengkap", e.target.value)}
         />
-        <Input label="Kota" wajib value={form.kota} onChange={(e) => ubah("kota", e.target.value)} />
-        <Input
-          label="Kode pos"
-          wajib
-          inputMode="numeric"
-          value={form.kode_pos}
-          onChange={(e) => ubah("kode_pos", e.target.value)}
+        <PemilihWilayah
+          kota={form.kota}
+          kodePos={form.kode_pos}
+          onChange={(kota, kode_pos) => {
+            setForm((lama) => ({ ...lama, kota, kode_pos }));
+          }}
         />
         {galat ? (
           <p role="alert" className="rounded-lg border border-danger bg-danger-bg px-3 py-2 text-[12px] text-danger">
