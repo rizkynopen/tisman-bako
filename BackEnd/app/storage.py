@@ -39,11 +39,16 @@ def simpan_foto(data: bytes, content_type: str = "") -> str:
 
     if config.STORAGE_SUPABASE:
         url = f"{config.SUPABASE_URL}/storage/v1/object/{config.SUPABASE_STORAGE_BUCKET}/{nama}"
-        headers = {
-            "Authorization": f"Bearer {config.SUPABASE_SERVICE_ROLE_KEY}",
-            "apikey": config.SUPABASE_SERVICE_ROLE_KEY,
-            "Content-Type": mime,
-        }
+        kunci = config.SUPABASE_SERVICE_ROLE_KEY
+        if kunci.startswith("sb_publishable_"):
+            raise GagalUnggah(
+                "Key Supabase yang dipakai adalah Publishable key. Gunakan Secret key untuk backend."
+            )
+        headers = {"apikey": kunci, "Content-Type": mime}
+        # Service role lama berupa JWT (butuh Bearer). Secret key baru
+        # (sb_secret_...) bukan JWT sehingga hanya dikirim lewat header apikey.
+        if not kunci.startswith("sb_secret_"):
+            headers["Authorization"] = f"Bearer {kunci}"
         try:
             with httpx.Client(timeout=30, verify=config.HTTP_SSL_VERIFY) as klien:
                 r = klien.post(url, content=data, headers=headers)
