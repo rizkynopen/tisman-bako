@@ -5,6 +5,7 @@ from __future__ import annotations
 import queue
 import ssl
 import time
+from pathlib import Path
 from typing import Any, Iterator, Sequence
 
 import pg8000
@@ -12,10 +13,12 @@ import pg8000
 from . import config
 from .tls import konteks_tls
 
+_CA_SUPABASE = Path(__file__).resolve().parent / "data" / "prod-ca-2021.crt"
+
 
 def buka_koneksi():
     if config.DB_SSL_VERIFY:
-        ssl_context = konteks_tls()
+        ssl_context = konteks_tls(_CA_SUPABASE)
     else:
         ssl_context = ssl._create_unverified_context()
     return pg8000.connect(
