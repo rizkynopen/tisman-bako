@@ -4,7 +4,8 @@
 **Berkas SQL (jalankan berurutan di Supabase):**
 1. `Database/patch-skema.sql`
 2. `Database/patch-2-opsi-tambahan.sql`
-3. `Database/seed-data.sql` (data demo — sekali saja, database kosong)
+3. `Database/patch-3-rls.sql` (RLS untuk tabel baru)
+4. `Database/seed-data.sql` (seed minimal — sekali saja, database kosong)
 
 **Dasar:** UI frontend + `Tisman-Bako-Dokumentasi-Diagram.md` / `diagram.md` + `Spesifikasi-Teknis-Final.md`
 
@@ -156,9 +157,11 @@ users                + foto_profil
 ## 4. Urutan eksekusi & urutan mengerjakan diagram
 
 **SQL (Supabase):**
-1. `patch-skema.sql`
-2. `patch-2-opsi-tambahan.sql`
-3. `seed-data.sql` (sekali, database kosong)
+1. SQL awal temanmu (12 tabel + blok RLS)
+2. `patch-skema.sql`
+3. `patch-2-opsi-tambahan.sql`
+4. `patch-3-rls.sql`
+5. `seed-data.sql` (minimal; sekali, database kosong)
 
 **Diagram (diperbarui agar sesuai):**
 1. **Class diagram:** tambah 6 entity + atribut + relasi (bagian 2.1), lengkapi atribut ItemKeranjang/ItemPesanan.
