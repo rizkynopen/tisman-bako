@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import logging
 import smtplib
-import ssl
 from email.message import EmailMessage
 
 from . import config
+from .tls import konteks_tls
 
 logger = logging.getLogger("tisman.email")
 
@@ -35,7 +35,7 @@ def kirim_email_otp(tujuan: str, nama: str, kode: str) -> None:
         )
     )
 
-    konteks = ssl.create_default_context()
+    konteks = konteks_tls()
     if config.SMTP_USE_SSL:
         with smtplib.SMTP_SSL(
             config.SMTP_HOST, config.SMTP_PORT, timeout=15, context=konteks
@@ -56,7 +56,7 @@ def kirim_email_otp(tujuan: str, nama: str, kode: str) -> None:
 
 def uji_koneksi() -> None:
     """Login/logout SMTP tanpa mengirim email (untuk pemeriksaan konfigurasi)."""
-    konteks = ssl.create_default_context()
+    konteks = konteks_tls()
     if config.SMTP_USE_SSL:
         smtp_cls = smtplib.SMTP_SSL
         args = (config.SMTP_HOST, config.SMTP_PORT)

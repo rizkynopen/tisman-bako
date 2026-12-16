@@ -10,11 +10,12 @@ from typing import Any, Iterator, Sequence
 import pg8000
 
 from . import config
+from .tls import konteks_tls
 
 
 def buka_koneksi():
     if config.DB_SSL_VERIFY:
-        ssl_context = ssl.create_default_context()
+        ssl_context = konteks_tls()
     else:
         ssl_context = ssl._create_unverified_context()
     return pg8000.connect(
