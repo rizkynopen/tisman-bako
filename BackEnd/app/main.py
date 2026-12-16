@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import threading
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -10,14 +12,22 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .db import fetch_value, get_db
+from .db import fetch_value, get_db, panaskan_pool
 from .errors import ApiError, ok
 from .routers import admin, akun, auth, public, transaksi
 
 logger = logging.getLogger("tisman")
 logging.basicConfig(level=logging.INFO)
 
-app = FastAPI(title="Tisman Bako API", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Pre-warm koneksi di latar belakang agar request pertama tetap cepat.
+    threading.Thread(target=panaskan_pool, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="Tisman Bako API", version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

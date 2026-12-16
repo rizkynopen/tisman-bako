@@ -23,6 +23,13 @@ SESSION_MINUTES = 60
 # Set DB_SSL_VERIFY=1 di produksi.
 DB_SSL_VERIFY = os.getenv("DB_SSL_VERIFY", "0").strip().lower() in ("1", "true", "yes")
 
+# Pool koneksi: hindari handshake TLS+auth (±2-3 dtk) ke Supabase tiap request.
+DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "5"))
+# Koneksi yang idle lebih lama dari ini dicek dulu sebelum dipakai ulang.
+DB_IDLE_CHECK_SECONDS = float(os.getenv("DB_IDLE_CHECK_SECONDS", "45"))
+# Cache untuk endpoint publik (beranda/katalog/paket); dibuang setiap data berubah.
+PUBLIC_CACHE_TTL = float(os.getenv("PUBLIC_CACHE_TTL", "60"))
+
 # OTP mode dev: kode tetap, dicetak ke log. Pada tahap ini email belum terhubung.
 OTP_DEV_CODE = os.getenv("OTP_DEV_CODE", "123456")
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .cache import cache_clear
 from .db import execute
 
 
@@ -21,3 +22,5 @@ def sinkron_stok_paket(con) -> None:
         WHERE p.kategori = 'Paket'
         """,
     )
+    # Data publik (beranda/katalog/paket) bergantung pada stok; buang cache-nya.
+    cache_clear()

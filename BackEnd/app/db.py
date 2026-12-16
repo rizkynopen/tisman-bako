@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import queue
 import ssl
+import time
 from typing import Any, Iterator, Sequence
 
 import pg8000
@@ -22,17 +24,69 @@ def buka_koneksi():
     )
 
 
+_pool: queue.LifoQueue = queue.LifoQueue(maxsize=max(1, config.DB_POOL_SIZE))
+
+
+def _pinjam_koneksi():
+    try:
+        con, terakhir_dipakai = _pool.get_nowait()
+    except queue.Empty:
+        return buka_koneksi()
+    if time.monotonic() - terakhir_dipakai > config.DB_IDLE_CHECK_SECONDS:
+        try:
+            cur = con.cursor()
+            cur.execute("SELECT 1")
+            cur.fetchone()
+        except Exception:
+            try:
+                con.close()
+            except Exception:
+                pass
+            return buka_koneksi()
+    return con
+
+
+def _kembalikan_koneksi(con) -> None:
+    try:
+        _pool.put_nowait((con, time.monotonic()))
+    except queue.Full:
+        try:
+            con.close()
+        except Exception:
+            pass
+
+
+def panaskan_pool() -> None:
+    """Buka satu koneksi di awal supaya request pertama tidak menunggu handshake."""
+    try:
+        _kembalikan_koneksi(buka_koneksi())
+    except Exception:
+        pass
+
+
 def get_db() -> Iterator[Any]:
-    """Dependency FastAPI: satu koneksi per request, commit/rollback otomatis."""
-    con = buka_koneksi()
+    """Dependency FastAPI: pinjam koneksi dari pool, commit/rollback, kembalikan."""
+    con = _pinjam_koneksi()
+    boleh_dikembalikan = False
     try:
         yield con
         con.commit()
+        boleh_dikembalikan = True
     except Exception:
-        con.rollback()
+        try:
+            con.rollback()
+            boleh_dikembalikan = True
+        except Exception:
+            boleh_dikembalikan = False
         raise
     finally:
-        con.close()
+        if boleh_dikembalikan:
+            _kembalikan_koneksi(con)
+        else:
+            try:
+                con.close()
+            except Exception:
+                pass
 
 
 def fetch_rows(con, sql: str, params: Sequence[Any] | None = None) -> list[dict[str, Any]]:

@@ -47,6 +47,9 @@ npm run dev
 | `COOKIE_SECURE` | tidak | `0` | `1` bila memakai HTTPS |
 | `OTP_DEV_CODE` | tidak | `123456` | kode OTP mode dev (email belum terhubung) |
 | `SECRET_KEY` | tidak | dev secret | tanda tangan token reset password |
+| `DB_POOL_SIZE` | tidak | `5` | jumlah maksimum koneksi database yang di-pool |
+| `DB_IDLE_CHECK_SECONDS` | tidak | `45` | koneksi idle lebih lama dari ini dicek dulu sebelum dipakai ulang |
+| `PUBLIC_CACHE_TTL` | tidak | `60` | umur cache endpoint publik (detik); `0` = nonaktif |
 
 Database saat ini sudah berisi skema final (SQL awal + patch 1–3) dan **seed
 minimal**: 2 akun demo, 1 produk per kategori (termasuk 1 paket), 4 varian
@@ -87,6 +90,23 @@ tembakau. Belum ada alamat/pesanan/mutasi.
   CRUD paket, dashboard, laporan mutasi (dengan `sisa_stok`), laporan omset 6
   bulan (dari pembayaran `Berhasil`, tanpa ongkos kirim).
 - Stok paket disinkronkan dari komponen: `MIN(FLOOR(stok komponen / qty))`.
+
+## Kinerja (penting)
+
+- Backend memakai **pool koneksi** (`pg8000`), jadi tidak melakukan handshake
+  TLS+auth (±2–3 detik) ke Supabase di setiap request. Satu koneksi dibuka
+  lebih awal saat startup.
+- Endpoint publik (`/beranda`, `/produk`, `/produk/{id}`, `/paket`, `/paket/{id}`)
+  memakai **cache in-memory 60 detik**. Cache dibuang otomatis ketika produk,
+  paket, stok, atau pembayaran berubah, sehingga data tetap segar.
+- Project Supabase saat ini berada di region **EU (eu-west-1)**. Dari lokasi
+  pengembangan, satu round-trip SQL memakan ±200–500 ms. Akibatnya halaman yang
+  datanya belum ada di cache (login, admin, pesanan/alamat) masih bisa 1–4 detik.
+  Solusi paling efektif: buat project Supabase baru di region **Singapore**,
+  jalankan ulang berkas SQL (skema awal → patch 1 → patch 2 → patch 3 → seed),
+  lalu ganti `DATABASE_URL` di `BackEnd/.env` dengan connection string project
+  baru dan restart backend. Data sekarang masih seed minimal sehingga mudah
+  dipindahkan.
 
 ## Uji integrasi
 

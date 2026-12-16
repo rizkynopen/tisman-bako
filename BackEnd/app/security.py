@@ -36,7 +36,8 @@ def _baca_sesi(request: Request, con) -> dict | None:
         con,
         """
         SELECT u.userid AS id, u.namalengkap AS nama, u.email, u.nomorhp AS no_hp,
-               u.role, u.username
+               u.role, u.username,
+               (s.waktukedaluwarsa60menit > now() + interval '50 minutes') AS segar
         FROM sessionentity s
         JOIN userentity u ON u.userid = s.userid
         WHERE s.sessionid = %s::uuid
@@ -47,16 +48,18 @@ def _baca_sesi(request: Request, con) -> dict | None:
     )
     if not user:
         return None
-    # Sesi idle 60 menit: perpanjang masa berlaku setiap ada aktivitas.
-    execute(
-        con,
-        """
-        UPDATE sessionentity
-        SET waktukedaluwarsa60menit = now() + interval '60 minutes'
-        WHERE sessionid = %s::uuid
-        """,
-        (str(sid),),
-    )
+    # Sesi idle 60 menit. Perpanjang hanya bila sisa waktunya sudah < 50 menit,
+    # agar tidak menambah satu query tulis di setiap request.
+    if not user["segar"]:
+        execute(
+            con,
+            """
+            UPDATE sessionentity
+            SET waktukedaluwarsa60menit = now() + interval '60 minutes'
+            WHERE sessionid = %s::uuid
+            """,
+            (str(sid),),
+        )
     return user
 
 

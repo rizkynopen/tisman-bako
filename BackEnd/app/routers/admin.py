@@ -291,6 +291,9 @@ def tambah_produk(payload: ProdukIn, user: dict = Depends(current_admin), con=De
         ),
     )
     produk_id = int(cur.fetchone()[0])
+    from ..cache import cache_clear
+
+    cache_clear()
     return ok(_produk_admin_json(con, produk_id))
 
 
