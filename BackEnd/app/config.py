@@ -70,6 +70,7 @@ STORAGE_SUPABASE = bool(SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)
 # Midtrans (QRIS). Tanpa MIDTRANS_SERVER_KEY, aplikasi memakai konfirmasi
 # pembayaran mode pengembangan (kode QRIS lokal) agar flow tetap bisa diuji.
 MIDTRANS_SERVER_KEY = os.getenv("MIDTRANS_SERVER_KEY", "").strip()
+MIDTRANS_SIGNATURE_SECRET_KEY = os.getenv("MIDTRANS_SIGNATURE_SECRET_KEY", "").strip()
 MIDTRANS_CLIENT_KEY = os.getenv("MIDTRANS_CLIENT_KEY", "").strip()
 MIDTRANS_IS_PRODUCTION = os.getenv("MIDTRANS_IS_PRODUCTION", "0").strip().lower() in (
     "1",

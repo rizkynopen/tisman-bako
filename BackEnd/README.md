@@ -55,7 +55,7 @@ npm run dev
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`, `SMTP_USE_SSL` | tidak | — | pengiriman email OTP (Gmail App Password/Brevo). Kosong = OTP dicetak ke log |
 | `RAJAONGKIR_API_KEY` | tidak | (kosong) | API key Shipping Cost RajaOngkir; kosong = fallback tabel zona |
 | `RAJAONGKIR_ORIGIN_ID`, `RAJAONGKIR_ORIGIN_CITY`, `RAJAONGKIR_ORIGIN_POS` | tidak | `Pekanbaru` / `28261` | lokasi asal toko untuk cek ongkir |
-| `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_IS_PRODUCTION` | tidak | (kosong) / `0` | QRIS Midtrans; kosong = konfirmasi manual mode pengembangan |
+| `MIDTRANS_SERVER_KEY`, `MIDTRANS_SIGNATURE_SECRET_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_IS_PRODUCTION` | tidak | (kosong) / `0` | QRIS Midtrans; Signature Secret Key untuk verifikasi webhook; kosong = konfirmasi manual mode pengembangan |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` | tidak | `foto-produk` | upload foto; isi `SUPABASE_SERVICE_ROLE_KEY` dengan **Secret key** baru (`sb_secret_...`) atau `service_role` lama; tanpa key = simpan ke `BackEnd/uploads` (dev) |
 
 Contoh lengkap semua variabel ada di `BackEnd/.env.example` (tanpa nilai rahasia).

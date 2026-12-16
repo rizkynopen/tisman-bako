@@ -105,9 +105,9 @@ def batalkan_transaksi(order_id: str) -> None:
 
 def verifikasi_notifikasi(payload: dict[str, Any]) -> bool:
     """SHA512(order_id + status_code + gross_amount + server_key)."""
-    if not config.MIDTRANS_SERVER_KEY:
+    kunci = config.MIDTRANS_SIGNATURE_SECRET_KEY or config.MIDTRANS_SERVER_KEY
+    if not kunci:
         return False
-    kunci = config.MIDTRANS_SERVER_KEY
     order_id = str(payload.get("order_id") or "")
     status_code = str(payload.get("status_code") or "")
     gross_amount = str(payload.get("gross_amount") or "")

@@ -25,6 +25,7 @@ os.environ.setdefault("RAJAONGKIR_API_KEY", "")
 os.environ.setdefault("SUPABASE_URL", "")
 os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "")
 os.environ.setdefault("MIDTRANS_SERVER_KEY", "")
+os.environ.setdefault("MIDTRANS_SIGNATURE_SECRET_KEY", "")
 
 from fastapi.testclient import TestClient
 
@@ -303,6 +304,7 @@ try:
 
     # Webhook Midtrans: signature diverifikasi, lalu stok dipotong (R7/E2E sandbox).
     config.MIDTRANS_SERVER_KEY = "server-key-uji"
+    config.MIDTRANS_SIGNATURE_SECRET_KEY = "signature-secret-uji"
     config.MIDTRANS_AKTIF = True
     try:
         gross = f"{total_awal}.00"
@@ -313,7 +315,7 @@ try:
             "transaction_status": "settlement",
             "payment_type": "qris",
             "signature_key": hashlib.sha512(
-                (kode + "200" + gross + config.MIDTRANS_SERVER_KEY).encode()
+                (kode + "200" + gross + config.MIDTRANS_SIGNATURE_SECRET_KEY).encode()
             ).hexdigest(),
         }
         payload_salah = {**payload_midtrans, "signature_key": "salah"}
@@ -334,6 +336,7 @@ try:
         cek("webhook Midtrans menandai lunas", r.status_code == 200, str(b)[:120])
     finally:
         config.MIDTRANS_SERVER_KEY = ""
+        config.MIDTRANS_SIGNATURE_SECRET_KEY = ""
         config.MIDTRANS_AKTIF = False
 
     r, b = panggil(klien_budi, "POST", f"/api/pembayaran/{kode}/konfirmasi")
