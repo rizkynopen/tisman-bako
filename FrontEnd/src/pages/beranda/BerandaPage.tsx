@@ -256,7 +256,7 @@ export function BerandaPage() {
         <div data-reveal>
           <JudulBagian
             judul="Rekomendasi Paket"
-            keterangan="Paket disusun oleh administrator. Isi dan harga adalah data demo."
+            keterangan="Paket disusun oleh administrator. Isi dan harga ditetapkan di database."
             tautan={{ to: "/katalog?kategori=Paket", label: "Lihat semua paket" }}
           />
           <div className="grid gap-[22px] sm:grid-cols-2 lg:grid-cols-3">

@@ -114,6 +114,11 @@ tembakau. Belum ada alamat/pesanan/mutasi.
   (skema awal → patch 1 → patch 2 → patch 3 → seed), ganti `DATABASE_URL` di
   `BackEnd/.env`, lalu restart backend.
 
+> Sesi login disimpan di tabel `SessionEntity` database. Setelah mengganti
+> project database, semua cookie sesi lama menjadi tidak valid — pengguna
+> perlu logout/login ulang. Frontend otomatis menghapus sesi lokal dan
+> mengalihkan ke `/masuk` bila menerima 401 dari endpoint terproteksi.
+
 ## Uji integrasi
 
 ```powershell

@@ -1,4 +1,5 @@
 import { mockFetch } from "@/mocks/handlers";
+import { KUNCI_SESI } from "@/lib/konstanta";
 import type { ApiResponse, Meta } from "@/types/api";
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
@@ -52,6 +53,18 @@ function kirim<T>(method: string, path: string, body?: unknown): Promise<HasilAp
   })
     .then(async (res) => {
       const json: unknown = await res.json().catch(() => null);
+      // Sesi backend tidak valid/kedaluwarsa (mis. setelah ganti database):
+      // bersihkan sesi lokal lalu kembali ke halaman login, kecuali dari login itu sendiri.
+      if (res.status === 401 && path !== "/auth/login" && path !== "/auth/logout") {
+        try {
+          localStorage.removeItem(KUNCI_SESI);
+        } catch {
+          /* localStorage tidak tersedia */
+        }
+        if (window.location.pathname !== "/masuk") {
+          window.location.replace("/masuk");
+        }
+      }
       return baca<T>(res.status, json);
     })
     .catch((error: unknown) => {
