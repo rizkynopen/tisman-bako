@@ -120,6 +120,8 @@ export type StatusPesanan =
 export interface BarisCheckout {
   produk_id: number;
   varian_id: number | null;
+  /** Teks varian dari keranjang lama (mis. "50g · Original"). */
+  varian_nama?: string | null;
   qty: number;
 }
 

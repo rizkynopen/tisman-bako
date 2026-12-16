@@ -91,6 +91,26 @@ try:
     alamat_id = b.get("data", {}).get("id")
     cek("tambah alamat", r.status_code == 200 and alamat_id is not None)
 
+    r, b = panggil(
+        klien_budi,
+        "POST",
+        "/api/checkout/ringkasan",
+        json={
+            "items": [{"produk_id": 1, "varian_id": None, "varian_nama": "50g · Original", "qty": 1}],
+            "kurir": "J&T Reguler",
+            "kode_pos": "28111",
+        },
+    )
+    cek("fallback varian dari teks", r.status_code == 200 and b["data"]["subtotal"] == 45000, str(b)[:160])
+    r, b = panggil(
+        klien_budi,
+        "POST",
+        "/api/checkout/ringkasan",
+        json={"items": [{"produk_id": 1, "varian_id": None, "qty": 1}], "kurir": "J&T Reguler", "kode_pos": "28111"},
+        expect=(422,),
+    )
+    cek("varian tanpa id/nama ditolak", r.status_code == 422, str(b)[:120])
+
     items = [
         {"produk_id": 1, "varian_id": 1, "qty": 1},
         {"produk_id": 2, "varian_id": None, "qty": 2},

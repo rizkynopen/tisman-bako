@@ -48,6 +48,7 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
   const barisCheckout: BarisCheckout[] = itemAktif.map((i) => ({
     produk_id: i.produk_id,
     varian_id: i.varian_id ?? null,
+    varian_nama: i.varian ?? null,
     qty: i.qty,
   }));
   const kunciRingkasan = `${JSON.stringify(barisCheckout)}|${kurir}|${kodePos}`;
@@ -89,6 +90,7 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
       const baris: BarisCheckout[] = itemAktif.map((i) => ({
         produk_id: i.produk_id,
         varian_id: i.varian_id ?? null,
+        varian_nama: i.varian ?? null,
         qty: i.qty,
       }));
       const { data } = await api.post<{ kode: string; total: number }>("/checkout/pesanan", {
@@ -208,6 +210,22 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
             <p className="mt-3 text-[11px] leading-relaxed text-muted">
               Ongkos kirim dihitung dari alamat. API ekspedisi belum terhubung, angka ini contoh.
             </p>
+            {ringkasan.error ? (
+              <div
+                role="alert"
+                className="mt-3 rounded-lg border border-danger/30 bg-danger/5 px-3 py-3 text-[12px] text-danger"
+              >
+                <p>{ringkasan.error}</p>
+                <Button
+                  variant="secondary"
+                  ukuran="sm"
+                  className="mt-2"
+                  onClick={() => ringkasan.reload()}
+                >
+                  Hitung ulang
+                </Button>
+              </div>
+            ) : null}
           </div>
 
           {/* Pembayaran */}
