@@ -19,7 +19,7 @@ FOTO_PLACEHOLDER = FOTO_KATEGORI["Tembakau"]
 PRODUK_SELECT = """
 SELECT p.produkid AS id, p.namaproduk AS nama, p.kategori, p.deskripsi, p.ukuran,
        p.hargasatuan AS harga, p.stoktersedia AS stok, p.fotoproduk AS foto,
-       p.isaktif AS aktif
+       p.isaktif AS aktif, p.beratgram AS berat_gram
 FROM produkentity p
 """
 
@@ -81,6 +81,7 @@ def produk_json(r: dict, semua_varian: dict[int, list[dict]] | None = None) -> d
         "stok": stok,
         "status_stok": status_stok(stok),
         "foto": foto_atau_default(r.get("foto"), kategori),
+        "berat_gram": int(r["berat_gram"]) if r.get("berat_gram") is not None else None,
         "varian": [
             {
                 "id": int(v["id"]),
@@ -111,8 +112,10 @@ def daftar_paket(con, kondisi: str = "", params: tuple = ()) -> list[dict]:
         f"""
         SELECT pk.paketid AS id, pk.produkid AS produk_id, pk.namapaket AS nama,
                pk.deskripsi, pk.hargapaket AS harga_paket, pk.fotopaket AS foto,
-               pk.tampildiberanda AS tampil_beranda, pk.isaktif AS aktif
+               pk.tampildiberanda AS tampil_beranda, pk.isaktif AS aktif,
+               p.beratgram AS berat_gram
         FROM paketentity pk
+        JOIN produkentity p ON p.produkid = pk.produkid
         {kondisi}
         ORDER BY pk.paketid
         """,
@@ -157,6 +160,7 @@ def daftar_paket(con, kondisi: str = "", params: tuple = ()) -> list[dict]:
                 "stok": stok_paket or 0,
                 "tampil_beranda": bool(r["tampil_beranda"]),
                 "foto": r["foto"] or FOTO_KATEGORI["Paket"],
+                "berat_gram": int(r["berat_gram"]) if r.get("berat_gram") is not None else None,
                 "item": [{"nama": i["namaproduk"], "qty": int(i["jumlah"])} for i in rincian],
                 "aktif": bool(r["aktif"]),
             }

@@ -46,33 +46,46 @@ npm run dev
 | `DB_SSL_VERIFY` | tidak | `0` | `1` = verifikasi TLS (produksi). `0` hanya dev (jaringan di mesin ini memakai intercepting proxy sehingga verifikasi sertifikat gagal) |
 | `SESSION_COOKIE` | tidak | `tisman_session` | nama cookie sesi |
 | `COOKIE_SECURE` | tidak | `0` | `1` bila memakai HTTPS |
-| `OTP_DEV_CODE` | tidak | (kosong) | paksa kode OTP untuk pengujian; kosong = kode acak 6 digit yang dicetak ke log server (email belum terhubung) |
+| `OTP_DEV_CODE` | tidak | (kosong) | paksa kode OTP untuk pengujian; kosong = kode acak 6 digit yang dikirim lewat SMTP (atau dicetak ke log bila SMTP belum diisi) |
 | `SECRET_KEY` | tidak | dev secret | tanda tangan token reset password |
 | `DB_POOL_SIZE` | tidak | `5` | jumlah maksimum koneksi database yang di-pool |
 | `DB_IDLE_CHECK_SECONDS` | tidak | `45` | koneksi idle lebih lama dari ini dicek dulu sebelum dipakai ulang |
 | `PUBLIC_CACHE_TTL` | tidak | `60` | umur cache endpoint publik (detik); `0` = nonaktif |
+| `HTTP_SSL_VERIFY` | tidak | `0` (dev) / `1` (production) | verifikasi TLS untuk panggilan HTTP keluar (RajaOngkir/Midtrans/Storage) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`, `SMTP_USE_SSL` | tidak | — | pengiriman email OTP (Gmail App Password/Brevo). Kosong = OTP dicetak ke log |
+| `RAJAONGKIR_API_KEY` | tidak | (kosong) | API key Shipping Cost RajaOngkir; kosong = fallback tabel zona |
+| `RAJAONGKIR_ORIGIN_ID`, `RAJAONGKIR_ORIGIN_CITY`, `RAJAONGKIR_ORIGIN_POS` | tidak | `Pekanbaru` / `28261` | lokasi asal toko untuk cek ongkir |
+| `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_IS_PRODUCTION` | tidak | (kosong) / `0` | QRIS Midtrans; kosong = konfirmasi manual mode pengembangan |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` | tidak | `foto-produk` | upload foto; tanpa key = simpan ke `BackEnd/uploads` (dev) |
+
+Contoh lengkap semua variabel ada di `BackEnd/.env.example` (tanpa nilai rahasia).
 
 Database saat ini sudah berisi skema final (SQL awal + patch 1–3) dan **seed
 minimal**: 2 akun awal, 1 produk per kategori (termasuk 1 paket), 4 varian
-tembakau. Belum ada alamat/pesanan/mutasi.
+tembakau. Seed tidak membuat alamat/pesanan/mutasi.
 
 ## Endpoint yang tersedia
 
 - **Publik:** `GET /api/health`, `GET /api/beranda`, `GET /api/produk`,
-  `GET /api/produk/{id}`, `GET /api/paket`, `GET /api/paket/{id}`
+  `GET /api/produk/{id}`, `GET /api/paket`, `GET /api/paket/{id}`,
+  `GET /api/opsi`
 - **Auth:** `POST /api/auth/login`, `POST /api/auth/logout`,
   `POST /api/auth/register`, `POST /api/auth/otp/request`,
   `POST /api/auth/otp/verify`, `POST /api/auth/password/reset`, `GET /api/auth/me`
 - **Pembeli:** `GET|PATCH /api/profil`, `GET|POST /api/alamat`,
   `PATCH|DELETE /api/alamat/{id}`, `GET /api/keranjang`,
+  `POST /api/keranjang/item`, `PATCH|DELETE /api/keranjang/item/{id}`,
+  `DELETE /api/keranjang`,
   `POST /api/checkout/ringkasan`, `POST /api/checkout/pesanan`,
   `GET /api/pembayaran/{kode}`, `POST /api/pembayaran/{kode}/konfirmasi`,
   `GET /api/pesanan`, `GET /api/pesanan/{kode}`, `POST /api/pesanan/{kode}/terima`
+- **Midtrans:** `POST /api/pembayaran/midtrans/notifikasi` (webhook; signature diverifikasi)
 - **Admin:** `GET /api/admin/dashboard`, `GET|POST /api/admin/produk`,
   `PATCH|DELETE /api/admin/produk/{id}`, `POST|GET /api/admin/barang-masuk`,
   `POST|GET /api/admin/barang-keluar`, `GET|POST /api/admin/paket`,
   `PATCH|DELETE /api/admin/paket/{id}`, `GET /api/admin/laporan`,
   `GET /api/admin/laporan/omset`, `GET /api/admin/laporan/ekspor`,
+  `POST /api/admin/upload/foto`,
   `GET /api/admin/pesanan`,
   `GET /api/admin/pesanan/{kode}`, `PATCH /api/admin/pesanan/{kode}/resi`,
   `POST /api/admin/pesanan/{kode}/batalkan`
@@ -81,21 +94,37 @@ tembakau. Belum ada alamat/pesanan/mutasi.
 
 - Sesi 60 menit (diperpanjang tiap aktivitas), logout menonaktifkan sesi.
 - Registrasi: centang usia 21+, email unik (case-insensitive), password ≥ 8,
-  format HP; otomatis membuat alamat utama + riwayat password.
-- OTP 3 menit sekali pakai, disimpan sebagai hash; kode acak 6 digit dicetak ke
-  log server selama pengiriman email belum terhubung (dapat dipatok lewat
-  `OTP_DEV_CODE` untuk pengujian); reset password menolak password yang pernah
-  dipakai dan mengakhiri sesi lama.
+  format HP, kota + kode pos; otomatis membuat alamat utama + riwayat password.
+- OTP 3 menit sekali pakai, disimpan sebagai hash; dikirim lewat SMTP (Gmail/
+  Brevo). Tanpa konfigurasi SMTP, kode acak dicetak ke log server (dapat
+  dipatok lewat `OTP_DEV_CODE` untuk pengujian); reset password menolak
+  password yang pernah dipakai dan mengakhiri sesi lama.
+- Keranjang tersimpan di database: tambah/ubah jumlah/hapus (item + komponen
+  opsional Papir/Filter); frontend menyinkronkan lewat API dan mempertahankan
+  keranjang lama saat migrasi sekali.
 - Checkout memvalidasi T&C, alamat, kurir, stok item/varian/opsi, lalu membuat
   pesanan + item (snapshot nama/harga/varian) + pembayaran QRIS 15 menit.
-- `POST /pembayaran/{kode}/konfirmasi`: pembayaran `Berhasil`, pesanan
-  `Diproses`, potong stok item/varian/opsi + mutasi `Penjualan`.
+  Ongkir dihitung dengan berat item/varian/opsi; bila `RAJAONGKIR_API_KEY`
+  terisi, tarif diambil dari RajaOngkir (cache 10 menit); bila kosong/gagal
+  dipakai tabel zona D9. Item dari checkout keranjang mengosongkan keranjang DB.
+- Pembayaran: dengan `MIDTRANS_SERVER_KEY` terisi, checkout membuat transaksi
+  QRIS Midtrans (sandbox/production) dan webhook memverifikasi signature;
+  pembeli dapat menekan "Saya sudah membayar" untuk cek status ke Midtrans.
+  Tanpa key, endpoint `POST /pembayaran/{kode}/konfirmasi` berjalan dalam mode
+  pengembangan (langsung melunasi). Pelunasan memotong stok item/varian/opsi +
+  mutasi `Penjualan`.
 - Pembatalan otomatis setelah 15 menit dan selesai otomatis 7 hari setelah resi
-  (dipicu saat endpoint terkait dibuka).
+  (dipicu saat endpoint terkait dibuka; pembatalan Midtrans berjalan best-effort
+  bila key aktif).
 - Admin: CRUD produk, barang masuk/keluar (stok + mutasi + `dicatatOleh`),
   CRUD paket, dashboard, laporan mutasi (dengan `sisa_stok`), laporan omset 6
   bulan (dari pembayaran `Berhasil`, tanpa ongkos kirim), serta ekspor laporan
-  `.xlsx` (`GET /api/admin/laporan/ekspor`; 422 bila tidak ada data).
+  `.xlsx` (`GET /api/admin/laporan/ekspor`; 422 bila tidak ada data). UI laporan
+  mengikuti D6: 4 tab tanpa Omset Bulanan.
+- Foto produk/paket dapat diunggah (JPG/PNG ≤ 2 MB) lewat
+  `POST /api/admin/upload/foto` → Supabase Storage bila dikonfigurasi, atau
+  folder `BackEnd/uploads` (URL `/api/uploads/...`) saat pengembangan. Berat
+  produk/paket (gram) disimpan untuk perhitungan ongkir.
 - Admin **Kelola Pesanan**: daftar seluruh pesanan (filter status, cari kode /
   nama / email pembeli), detail pesanan, input nomor resi untuk pesanan
   `Diproses` yang sudah dibayar (`Berhasil`) → status `Dalam Pengiriman`, dan
@@ -137,10 +166,15 @@ Uji memakai satu transaksi yang di-rollback sehingga data awal tidak berubah
 
 ## Belum diimplementasikan / batasan
 
-- **Keranjang UI masih localStorage**; backend baru menyediakan `GET /api/keranjang`,
-  belum ada endpoint tulis keranjang dan `CartContext` belum dipindah ke API.
-- Upload foto belum.
-- Pembayaran QRIS masih dikonfirmasi manual tanpa payment gateway; email OTP
-  belum tersambung; ongkir masih zona statis
-  (`28111`: J&T 10.000/JNE 12.000; lainnya 12.000/14.000).
-- `DB_SSL_VERIFY=0` dan `COOKIE_SECURE=0` hanya untuk dev.
+- Kunci layanan eksternal (`MIDTRANS_SERVER_KEY`, `RAJAONGKIR_API_KEY`,
+  `SUPABASE_SERVICE_ROLE_KEY`, `SECRET_KEY` produksi) belum diisi di repositori;
+  isi di `.env` lokal/Railway. Tanpa kunci tersebut backend memakai mode
+  pengembangan (QRIS manual, ongkir zona, foto lokal).
+- Deployment Vercel/Railway belum dilakukan (ditunda atas permintaan pengguna).
+  Untuk produksi: `APP_ENV=production`, `DB_SSL_VERIFY=1`, `COOKIE_SECURE=1`,
+  `HTTP_SSL_VERIFY=1`, webhook Midtrans diarahkan ke URL Railway, dan SMTP
+  dikonfigurasi di environment Railway.
+- Laporan hanya diekspor `.xlsx` sesuai keputusan D6; tombol PDF simulasi sudah
+  dihapus. Job pembatalan/selesai otomatis masih dipicu saat endpoint dibuka,
+  belum memakai scheduler berkala.
+- `DB_SSL_VERIFY=0`, `HTTP_SSL_VERIFY=0`, dan `COOKIE_SECURE=0` hanya untuk dev.

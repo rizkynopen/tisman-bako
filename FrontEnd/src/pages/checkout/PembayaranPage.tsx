@@ -88,7 +88,15 @@ export default function PembayaranPage() {
         </p>
 
         <div className="mt-5">
-          <QrPembayaran />
+          {data.qr_url ? (
+            <img
+              src={data.qr_url}
+              alt={`QRIS pembayaran ${data.kode}`}
+              className="mx-auto h-auto w-[240px] max-w-full rounded-lg bg-white p-2"
+            />
+          ) : (
+            <QrPembayaran />
+          )}
         </div>
 
         <p className="mt-5 text-center font-display text-[26px] font-extrabold text-accent">
@@ -100,7 +108,7 @@ export default function PembayaranPage() {
         </p>
 
         <p className="mt-1 text-center text-[12px] text-muted">
-          Scan dengan e-wallet atau mobile banking.
+          Scan dengan e-wallet atau mobile banking, lalu tekan tombol di bawah.
         </p>
 
         <Button className="mt-5 w-full" ukuran="lg" disabled={memproses} onClick={konfirmasiPembayaran}>

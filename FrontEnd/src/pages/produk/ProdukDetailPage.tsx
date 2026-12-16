@@ -11,16 +11,9 @@ import { useTambahKeranjang } from "@/hooks/useTambahKeranjang";
 import { api } from "@/lib/api";
 import { simpanBeliSekarang } from "@/lib/beliSekarang";
 import { rupiah } from "@/lib/format";
-import { FOTO_KATEGORI } from "@/lib/konstanta";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/Toast";
-import type { Produk } from "@/types/models";
-
-/** Komponen pelengkap opsional. */
-const PELENGKAP = [
-  { nama: "Papir Reguler", harga: 12000, foto: FOTO_KATEGORI.Papir },
-  { nama: "Filter Karbon", harga: 15000, foto: FOTO_KATEGORI.Filter },
-];
+import type { OpsiProduk, Produk } from "@/types/models";
 
 export function ProdukDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -39,10 +32,14 @@ export function ProdukDetailPage() {
       terkait: sejenis.data.filter((p) => p.id !== utama.data.id).slice(0, 4),
     };
   }, [id]);
+  const opsi = useAsync<OpsiProduk[]>(
+    () => api.get<OpsiProduk[]>("/opsi").then((hasil) => hasil.data),
+    [],
+  );
 
   const [varianId, setVarianId] = useState<number | null>(null);
   const [qty, setQty] = useState(1);
-  const [pelengkap, setPelengkap] = useState<string[]>([]);
+  const [pelengkap, setPelengkap] = useState<number[]>([]);
 
   const produk = data?.produk ?? null;
 
@@ -96,9 +93,16 @@ export function ProdukDetailPage() {
     if (kandidat) setVarianId(kandidat.id);
   };
 
-  const togglePelengkap = (nama: string) => {
+  const opsiTersedia = opsi.data ?? [];
+  const opsiTerpilih = opsiTersedia.filter(
+    (o) => pelengkap.includes(o.produk_id) && o.stok > 0,
+  );
+
+  const togglePelengkap = (produkId: number) => {
     setPelengkap((daftar) =>
-      daftar.includes(nama) ? daftar.filter((n) => n !== nama) : [...daftar, nama],
+      daftar.includes(produkId)
+        ? daftar.filter((n) => n !== produkId)
+        : [...daftar, produkId],
     );
   };
 
@@ -131,6 +135,13 @@ export function ProdukDetailPage() {
         qty,
         stok,
         foto: produk.foto,
+        opsi: opsiTerpilih.map((o) => ({
+          produk_id: o.produk_id,
+          nama: o.nama,
+          harga: o.harga,
+          qty: 1,
+          foto: o.foto,
+        })),
       },
     ]);
     navigate("/beli-sekarang");
@@ -210,27 +221,34 @@ export function ProdukDetailPage() {
             </div>
           ) : null}
 
-          <div className="flex flex-col gap-2 border-t border-border-soft pt-4">
-            <p className="text-[13px] text-muted">Lengkapi dengan komponen lain (opsional)</p>
-            <div className="flex flex-col gap-2">
-              {PELENGKAP.map((item) => (
-                <label
-                  key={item.nama}
-                  className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-field px-3 py-2.5"
-                >
-                  <input
-                    type="checkbox"
-                    checked={pelengkap.includes(item.nama)}
-                    onChange={() => togglePelengkap(item.nama)}
-                    className="size-4 accent-accent"
-                  />
-                  <img src={item.foto} alt="" width={24} height={24} className="size-6" />
-                  <span className="flex-1 text-[13px] text-text">{item.nama}</span>
-                  <span className="text-[13px] font-semibold text-accent">+ {rupiah(item.harga)}</span>
-                </label>
-              ))}
+          {opsiTersedia.length > 0 ? (
+            <div className="flex flex-col gap-2 border-t border-border-soft pt-4">
+              <p className="text-[13px] text-muted">Lengkapi dengan komponen lain (opsional)</p>
+              <div className="flex flex-col gap-2">
+                {opsiTersedia.map((item) => (
+                  <label
+                    key={item.produk_id}
+                    className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-field px-3 py-2.5"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={pelengkap.includes(item.produk_id)}
+                      onChange={() => togglePelengkap(item.produk_id)}
+                      disabled={item.stok <= 0}
+                      className="size-4 accent-accent disabled:opacity-40"
+                    />
+                    {item.foto ? (
+                      <img src={item.foto} alt="" width={24} height={24} className="size-6" />
+                    ) : null}
+                    <span className="flex-1 text-[13px] text-text">{item.nama}</span>
+                    <span className="text-[13px] font-semibold text-accent">
+                      + {rupiah(item.harga)}
+                    </span>
+                  </label>
+                ))}
+              </div>
             </div>
-          </div>
+          ) : null}
 
           <div className="flex flex-wrap items-center gap-3 border-t border-border-soft pt-4">
             <QtyStepper nilai={qty} max={Math.max(1, stok)} onChange={setQty} />
@@ -241,14 +259,14 @@ export function ProdukDetailPage() {
               variant="secondary"
               className="h-11"
               disabled={habis}
-              onClick={() => tambahKeKeranjang(produk, varian)}
+              onClick={() => void tambahKeKeranjang(produk, varian, opsiTerpilih)}
             >
               + Keranjang
             </Button>
           </div>
 
           <div className="flex flex-col gap-1 text-[12px] text-muted">
-            <p>Hanya produk ini? Langsung checkout. Mau tambah komponen lain? Masukkan ke keranjang dulu.</p>
+            <p>Komponen pelengkap yang dipilih ikut masuk ke keranjang atau langsung checkout.</p>
             {habis ? <p className="text-danger">Stok habis — belum bisa dibeli.</p> : null}
             {!habis && produk.varian.length > 0 ? <p>Stok tersedia: {stok}</p> : null}
           </div>

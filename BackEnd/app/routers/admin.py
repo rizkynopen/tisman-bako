@@ -6,7 +6,7 @@ import io
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, File, Response, UploadFile
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
@@ -26,6 +26,7 @@ from ..mappers import (
     status_stok,
 )
 from ..security import current_admin
+from ..storage import FotoTidakValid, GagalUnggah, simpan_foto
 from ..stok import sinkron_stok_paket
 from .transaksi import PESANAN_SELECT, _peta_pesanan, jalankan_tugas_otomatis
 
@@ -43,6 +44,8 @@ class ProdukIn(BaseModel):
     stok: int = 0
     status: str | None = None
     deskripsi: str = ""
+    foto: str | None = None
+    berat_gram: int | None = None
 
 
 class ProdukPatchIn(BaseModel):
@@ -53,6 +56,8 @@ class ProdukPatchIn(BaseModel):
     stok: int | None = None
     status: str | None = None
     deskripsi: str | None = None
+    foto: str | None = None
+    berat_gram: int | None = None
 
 
 class BarangMasukIn(BaseModel):
@@ -80,6 +85,8 @@ class PaketIn(BaseModel):
     harga_paket: float = 0
     status: str | None = None
     tampil_beranda: bool = False
+    foto: str | None = None
+    berat_gram: int | None = None
     item: list[ItemPaketIn] = Field(default_factory=list)
 
 
@@ -89,6 +96,8 @@ class PaketPatchIn(BaseModel):
     harga_paket: float | None = None
     status: str | None = None
     tampil_beranda: bool | None = None
+    foto: str | None = None
+    berat_gram: int | None = None
     item: list[ItemPaketIn] | None = None
 
 
@@ -112,12 +121,45 @@ def _ambil_produk_admin(con, produk_id: int) -> dict | None:
         """
         SELECT produkid AS id, namaproduk AS nama, kategori, deskripsi,
                hargasatuan AS harga, stoktersedia AS stok, fotoproduk AS foto,
-               isaktif AS aktif, ukuran
+               isaktif AS aktif, ukuran, beratgram AS berat_gram
         FROM produkentity
         WHERE produkid = %s AND kategori <> 'Paket'
         """,
         (produk_id,),
     )
+
+
+def _foto_valid(nilai: str | None, cadangan: str) -> str:
+    if nilai is None:
+        return cadangan
+    foto = nilai.strip()
+    if not foto:
+        return cadangan
+    if len(foto) > 500 or not foto.startswith(
+        ("/api/uploads/", "/img/", "https://", "http://")
+    ):
+        raise ApiError(422, "Foto produk tidak valid.")
+    return foto
+
+
+def _berat_valid(nilai: int | None, cadangan: int) -> int:
+    if nilai is None:
+        return max(1, int(cadangan or 1))
+    if int(nilai) <= 0 or int(nilai) > 100_000:
+        raise ApiError(422, "Berat produk harus lebih dari 0 gram.")
+    return int(nilai)
+
+
+@router.post("/upload/foto")
+def unggah_foto(file: UploadFile = File(...), user: dict = Depends(current_admin)):
+    data = file.file.read(2 * 1024 * 1024 + 1)
+    try:
+        url = simpan_foto(data, file.content_type or "")
+    except FotoTidakValid as exc:
+        raise ApiError(422, str(exc)) from exc
+    except GagalUnggah as exc:
+        raise ApiError(502, str(exc)) from exc
+    return ok({"url": url})
 
 
 def _produk_admin_json(con, produk_id: int) -> dict:
@@ -279,12 +321,15 @@ def tambah_produk(payload: ProdukIn, user: dict = Depends(current_admin), con=De
     if stok < 0:
         raise ApiError(422, "Stok awal tidak boleh negatif.")
     aktif = (payload.status or "aktif") != "nonaktif"
+    foto = _foto_valid(payload.foto, FOTO_KATEGORI.get(kategori, FOTO_PLACEHOLDER))
+    berat_gram = _berat_valid(payload.berat_gram, 500)
     cur = execute(
         con,
         """
         INSERT INTO produkentity
-          (namaproduk, kategori, deskripsi, hargasatuan, stoktersedia, fotoproduk, isaktif, ukuran)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+          (namaproduk, kategori, deskripsi, hargasatuan, stoktersedia, fotoproduk,
+           isaktif, ukuran, beratgram)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING produkid
         """,
         (
@@ -293,9 +338,10 @@ def tambah_produk(payload: ProdukIn, user: dict = Depends(current_admin), con=De
             (payload.deskripsi or "").strip(),
             harga,
             stok,
-            FOTO_KATEGORI.get(kategori, FOTO_PLACEHOLDER),
+            foto,
             aktif,
             (payload.ukuran or "").strip(),
+            berat_gram,
         ),
     )
     produk_id = int(cur.fetchone()[0])
@@ -332,15 +378,22 @@ def ubah_produk(
         (payload.deskripsi if payload.deskripsi is not None else lama["deskripsi"] or "").strip()
     )
     ukuran = (payload.ukuran if payload.ukuran is not None else lama["ukuran"] or "").strip()
+    foto = (
+        _foto_valid(payload.foto, FOTO_KATEGORI.get(kategori, FOTO_PLACEHOLDER))
+        if payload.foto is not None
+        else (lama["foto"] or FOTO_KATEGORI.get(kategori, FOTO_PLACEHOLDER))
+    )
+    berat_gram = _berat_valid(payload.berat_gram, int(lama["berat_gram"] or 500))
     execute(
         con,
         """
         UPDATE produkentity
         SET namaproduk = %s, kategori = %s, deskripsi = %s, hargasatuan = %s,
-            stoktersedia = %s, isaktif = %s, ukuran = %s
+            stoktersedia = %s, isaktif = %s, ukuran = %s, fotoproduk = %s,
+            beratgram = %s
         WHERE produkid = %s
         """,
-        (nama, kategori, deskripsi, harga, stok, aktif, ukuran, produk_id),
+        (nama, kategori, deskripsi, harga, stok, aktif, ukuran, foto, berat_gram, produk_id),
     )
     sinkron_stok_paket(con)
     return ok(_produk_admin_json(con, produk_id))
@@ -595,18 +648,20 @@ def buat_paket(payload: PaketIn, user: dict = Depends(current_admin), con=Depend
     items = _validasi_item_paket(con, payload.item)
     aktif = (payload.status or "aktif") != "nonaktif"
     deskripsi = (payload.deskripsi or "").strip()
-    foto = FOTO_KATEGORI["Paket"]
+    foto = _foto_valid(payload.foto, FOTO_KATEGORI["Paket"])
+    berat_gram = _berat_valid(payload.berat_gram, 250)
     stok = min(int(i["stok"]) // int(i["qty"]) for i in items)
 
     cur = execute(
         con,
         """
         INSERT INTO produkentity
-          (namaproduk, kategori, deskripsi, hargasatuan, stoktersedia, fotoproduk, isaktif, ukuran)
-        VALUES (%s, 'Paket', %s, %s, %s, %s, %s, '1 set')
+          (namaproduk, kategori, deskripsi, hargasatuan, stoktersedia, fotoproduk,
+           isaktif, ukuran, beratgram)
+        VALUES (%s, 'Paket', %s, %s, %s, %s, %s, '1 set', %s)
         RETURNING produkid
         """,
-        (nama, deskripsi, harga_paket, stok, foto, aktif),
+        (nama, deskripsi, harga_paket, stok, foto, aktif, berat_gram),
     )
     produk_id = int(cur.fetchone()[0])
     cur = execute(
@@ -660,6 +715,19 @@ def ubah_paket(
     aktif = lama["isaktif"] if payload.status is None else payload.status != "nonaktif"
     beranda = lama["tampildiberanda"] if payload.tampil_beranda is None else bool(payload.tampil_beranda)
     deskripsi = (payload.deskripsi if payload.deskripsi is not None else lama["deskripsi"] or "").strip()
+    produk_lama = fetch_one(
+        con,
+        "SELECT fotoproduk AS foto, beratgram AS berat_gram FROM produkentity WHERE produkid = %s",
+        (int(lama["produkid"]),),
+    )
+    foto = (
+        _foto_valid(payload.foto, FOTO_KATEGORI["Paket"])
+        if payload.foto is not None
+        else ((produk_lama or {}).get("foto") or FOTO_KATEGORI["Paket"])
+    )
+    berat_gram = _berat_valid(
+        payload.berat_gram, int((produk_lama or {}).get("berat_gram") or 250)
+    )
 
     if payload.item:
         items = _validasi_item_paket(con, payload.item)
@@ -674,19 +742,21 @@ def ubah_paket(
         con,
         """
         UPDATE paketentity
-        SET namapaket = %s, deskripsi = %s, hargapaket = %s, tampildiberanda = %s, isaktif = %s
+        SET namapaket = %s, deskripsi = %s, hargapaket = %s, tampildiberanda = %s,
+            isaktif = %s, fotopaket = %s
         WHERE paketid = %s
         """,
-        (nama, deskripsi, harga_paket, beranda, aktif, paket_id),
+        (nama, deskripsi, harga_paket, beranda, aktif, foto, paket_id),
     )
     execute(
         con,
         """
         UPDATE produkentity
-        SET namaproduk = %s, deskripsi = %s, hargasatuan = %s, isaktif = %s
+        SET namaproduk = %s, deskripsi = %s, hargasatuan = %s, isaktif = %s,
+            fotoproduk = %s, beratgram = %s
         WHERE produkid = %s
         """,
-        (nama, deskripsi, harga_paket, aktif, int(lama["produkid"])),
+        (nama, deskripsi, harga_paket, aktif, foto, berat_gram, int(lama["produkid"])),
     )
     sinkron_stok_paket(con)
     return ok(daftar_paket(con, "WHERE pk.paketid = %s", (paket_id,))[0])

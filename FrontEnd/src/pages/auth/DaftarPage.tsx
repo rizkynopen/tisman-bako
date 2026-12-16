@@ -8,11 +8,13 @@ import { api } from "@/lib/api";
 
 const POLA_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const POLA_HP = /^(\+62|0)8\d{8,11}$/;
+const POLA_POS = /^\d{5}$/;
 
 interface GalatForm {
   email?: string;
   no_hp?: string;
   password?: string;
+  kode_pos?: string;
   usia?: string;
   umum?: string;
 }
@@ -26,6 +28,8 @@ export function DaftarPage() {
   const [noHp, setNoHp] = useState("");
   const [password, setPassword] = useState("");
   const [alamat, setAlamat] = useState("");
+  const [kota, setKota] = useState("");
+  const [kodePos, setKodePos] = useState("");
   const [usia, setUsia] = useState(false);
   const [galat, setGalat] = useState<GalatForm>({});
   const [mengirim, setMengirim] = useState(false);
@@ -37,13 +41,22 @@ export function DaftarPage() {
       hasil.usia = "Anda harus berusia 21 tahun ke atas untuk mendaftar.";
       return hasil;
     }
-    if (!nama.trim() || !email.trim() || !noHp.trim() || !password || !alamat.trim()) {
+    if (
+      !nama.trim() ||
+      !email.trim() ||
+      !noHp.trim() ||
+      !password ||
+      !alamat.trim() ||
+      !kota.trim() ||
+      !kodePos.trim()
+    ) {
       hasil.umum = "Data tidak lengkap atau email sudah terdaftar.";
       return hasil;
     }
     if (!POLA_EMAIL.test(email.trim())) hasil.email = "Format email tidak valid";
     if (password.length < 8) hasil.password = "Password minimal 8 karakter";
     if (!POLA_HP.test(noHp.trim())) hasil.no_hp = "Nomor HP tidak valid";
+    if (!POLA_POS.test(kodePos.trim())) hasil.kode_pos = "Kode pos harus 5 digit angka.";
     return hasil;
   };
 
@@ -61,6 +74,8 @@ export function DaftarPage() {
         no_hp: noHp.trim(),
         password,
         alamat_lengkap: alamat.trim(),
+        kota: kota.trim(),
+        kode_pos: kodePos.trim(),
         setuju_usia_21: usia,
       });
       tampilkan("Akun berhasil dibuat. Silakan masuk.");
@@ -109,8 +124,27 @@ export function DaftarPage() {
           value={alamat}
           onChange={(e) => setAlamat(e.target.value)}
           autoComplete="street-address"
-          hint="Sertakan kota dan kode pos."
+          hint="Jalan, nomor rumah, RT/RW, kelurahan/kecamatan."
         />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label="Kota/Kabupaten"
+            wajib
+            value={kota}
+            onChange={(e) => setKota(e.target.value)}
+            autoComplete="address-level2"
+          />
+          <Input
+            label="Kode pos"
+            wajib
+            value={kodePos}
+            onChange={(e) => setKodePos(e.target.value)}
+            autoComplete="postal-code"
+            inputMode="numeric"
+            maxLength={5}
+            error={galat.kode_pos}
+          />
+        </div>
 
         <Checkbox
           label="Saya berusia 21 tahun ke atas"

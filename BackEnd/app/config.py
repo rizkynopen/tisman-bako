@@ -36,6 +36,58 @@ OTP_DEV_CODE = os.getenv("OTP_DEV_CODE", "")
 
 SECRET_KEY = os.getenv("SECRET_KEY", "tisman-bako-dev-secret-change-me")
 
+# Email (SMTP). Kosongkan SMTP_HOST untuk mode pengembangan: kode OTP dicetak
+# ke log server. Dengan Gmail: smtp.gmail.com:587 + App Password.
+SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587") or 587)
+SMTP_USER = os.getenv("SMTP_USER", "").strip()
+SMTP_PASS = os.getenv("SMTP_PASS", "")
+SMTP_FROM_EMAIL = os.getenv("SMTP_FROM_EMAIL", "").strip()
+SMTP_FROM_NAME = os.getenv("SMTP_FROM_NAME", "Tisman Bako").strip()
+SMTP_USE_SSL = os.getenv("SMTP_USE_SSL", "0").strip().lower() in ("1", "true", "yes")
+SMTP_AKTIF = bool(SMTP_HOST and SMTP_FROM_EMAIL)
+
+# RajaOngkir (Komerce) Shipping Cost API. Starter gratis 100 hit/hari.
+# API ini selalu live (tidak punya sandbox); bila key kosong, ongkir memakai
+# tabel zona D9 sebagai fallback.
+RAJAONGKIR_API_KEY = os.getenv("RAJAONGKIR_API_KEY", "").strip()
+RAJAONGKIR_BASE_URL = os.getenv(
+    "RAJAONGKIR_BASE_URL", "https://rajaongkir.komerce.id/api/v1"
+).rstrip("/")
+RAJAONGKIR_ORIGIN_ID = os.getenv("RAJAONGKIR_ORIGIN_ID", "").strip()
+RAJAONGKIR_ORIGIN_CITY = os.getenv("RAJAONGKIR_ORIGIN_CITY", "Pekanbaru").strip()
+RAJAONGKIR_ORIGIN_POS = os.getenv("RAJAONGKIR_ORIGIN_POS", "28261").strip()
+RAJAONGKIR_AKTIF = bool(RAJAONGKIR_API_KEY)
+
+# Supabase Storage (foto produk/paket). Bila kosong, foto disimpan ke folder
+# lokal BackEnd/uploads dan disajikan lewat /api/uploads (fallback pengembangan).
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+SUPABASE_STORAGE_BUCKET = os.getenv("SUPABASE_STORAGE_BUCKET", "foto-produk").strip()
+UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads")))
+STORAGE_SUPABASE = bool(SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)
+
+# Midtrans (QRIS). Tanpa MIDTRANS_SERVER_KEY, aplikasi memakai konfirmasi
+# pembayaran mode pengembangan (kode QRIS lokal) agar flow tetap bisa diuji.
+MIDTRANS_SERVER_KEY = os.getenv("MIDTRANS_SERVER_KEY", "").strip()
+MIDTRANS_CLIENT_KEY = os.getenv("MIDTRANS_CLIENT_KEY", "").strip()
+MIDTRANS_IS_PRODUCTION = os.getenv("MIDTRANS_IS_PRODUCTION", "0").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+)
+MIDTRANS_BASE_URL = os.getenv(
+    "MIDTRANS_BASE_URL",
+    "https://api.midtrans.com" if MIDTRANS_IS_PRODUCTION else "https://api.sandbox.midtrans.com",
+).rstrip("/")
+MIDTRANS_AKTIF = bool(MIDTRANS_SERVER_KEY)
+
+# Verifikasi TLS untuk panggilan HTTP keluar (RajaOngkir/Midtrans). Default
+# memverifikasi di produksi, dan mengikuti DB_SSL_VERIFY di pengembangan.
+HTTP_SSL_VERIFY = os.getenv(
+    "HTTP_SSL_VERIFY", "1" if APP_ENV == "production" else os.getenv("DB_SSL_VERIFY", "0")
+).strip().lower() in ("1", "true", "yes")
+
 
 def bagian_database() -> dict:
     """Pecah DATABASE_URL menjadi parameter koneksi pg8000."""

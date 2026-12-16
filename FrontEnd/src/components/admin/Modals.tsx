@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
-import { api } from "@/lib/api";
+import { api, unggahFoto } from "@/lib/api";
 import { rupiah } from "@/lib/format";
 import { KATEGORI, type Kategori, type Paket, type Produk } from "@/types/models";
 
@@ -37,7 +37,7 @@ function InputFoto({
         className="w-full rounded-xl border border-border bg-field px-3 py-2 text-[12px] text-muted file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1.5 file:text-[12px] file:text-text"
       />
       <p className={galat ? "text-xs text-danger" : "text-xs text-muted"}>
-        {galat ?? "Belum ada foto. Tempat foto tampil di katalog dan detail produk."}
+        {galat ?? "Format JPG/PNG, maks. 2 MB. Kosongkan bila tidak mengganti foto."}
       </p>
     </div>
   );
@@ -66,16 +66,23 @@ export function ModalProduk({
   const [deskripsi, setDeskripsi] = useState(produk?.deskripsi ?? "");
   const [galat, setGalat] = useState<string | null>(null);
   const [galatFoto, setGalatFoto] = useState<string | null>(null);
+  const [berkasFoto, setBerkasFoto] = useState<File | null>(null);
+  const [berat, setBerat] = useState(produk?.berat_gram ? String(produk.berat_gram) : "500");
   const [mengirim, setMengirim] = useState(false);
 
   const simpan = async () => {
     setGalat(null);
-    if (!nama.trim() || !ukuran.trim() || !harga.trim()) {
-      setGalat("Nama produk, ukuran, dan harga wajib diisi.");
+    if (!nama.trim() || !ukuran.trim() || !harga.trim() || !berat.trim() || Number(berat) <= 0) {
+      setGalat("Nama produk, ukuran, harga, dan berat wajib diisi.");
+      return;
+    }
+    if (galatFoto) {
+      setGalat(galatFoto);
       return;
     }
     setMengirim(true);
     try {
+      const fotoUrl = berkasFoto ? await unggahFoto(berkasFoto) : null;
       const muatan = {
         nama: nama.trim(),
         kategori,
@@ -84,6 +91,8 @@ export function ModalProduk({
         stok: Number(stok),
         status,
         deskripsi: deskripsi.trim(),
+        berat_gram: Number(berat),
+        ...(fotoUrl ? { foto: fotoUrl } : {}),
       };
       if (produk) await api.patch<Produk>(`/admin/produk/${produk.id}`, muatan);
       else await api.post<Produk>("/admin/produk", muatan);
@@ -135,6 +144,14 @@ export function ModalProduk({
         </div>
 
         <Input label="Ukuran / berat" value={ukuran} onChange={(e) => setUkuran(e.target.value)} />
+        <Input
+          label="Berat (gram)"
+          wajib
+          inputMode="numeric"
+          value={berat}
+          onChange={(e) => setBerat(e.target.value)}
+          hint="Dipakai untuk menghitung ongkos kirim."
+        />
         <Input label="Harga (Rp)" inputMode="numeric" value={harga} onChange={(e) => setHarga(e.target.value)} />
         <Input label="Stok awal" inputMode="numeric" value={stok} onChange={(e) => setStok(e.target.value)} />
 
@@ -156,7 +173,11 @@ export function ModalProduk({
         <Input label="Deskripsi" value={deskripsi} onChange={(e) => setDeskripsi(e.target.value)} />
         <InputFoto
           galat={galatFoto}
-          onPilih={(file) => setGalatFoto(file ? validasiFoto(file) : null)}
+          onPilih={(file) => {
+            const galatBaru = file ? validasiFoto(file) : null;
+            setGalatFoto(galatBaru);
+            setBerkasFoto(galatBaru ? null : file);
+          }}
         />
 
         {galat ? (
@@ -301,6 +322,8 @@ export function ModalBuatPaket({
   const [diBeranda, setDiBeranda] = useState(paket?.tampil_beranda ?? false);
   const [galat, setGalat] = useState<string | null>(null);
   const [galatFoto, setGalatFoto] = useState<string | null>(null);
+  const [berkasFoto, setBerkasFoto] = useState<File | null>(null);
+  const [berat, setBerat] = useState(paket?.berat_gram ? String(paket.berat_gram) : "250");
   const [mengirim, setMengirim] = useState(false);
 
   const dipilih = Object.entries(isi).filter(([, qty]) => qty > 0);
@@ -311,18 +334,31 @@ export function ModalBuatPaket({
 
   const simpan = async () => {
     setGalat(null);
-    if (!nama.trim() || dipilih.length === 0 || !harga.trim()) {
-      setGalat("Nama paket, isi paket, dan harga paket wajib diisi.");
+    if (
+      !nama.trim() ||
+      dipilih.length === 0 ||
+      !harga.trim() ||
+      !berat.trim() ||
+      Number(berat) <= 0
+    ) {
+      setGalat("Nama paket, isi paket, harga paket, dan berat wajib diisi.");
+      return;
+    }
+    if (galatFoto) {
+      setGalat(galatFoto);
       return;
     }
     setMengirim(true);
     try {
+      const fotoUrl = berkasFoto ? await unggahFoto(berkasFoto) : null;
       const muatan = {
         nama: nama.trim(),
         deskripsi: deskripsi.trim(),
         harga_paket: Number(harga),
         status,
         tampil_beranda: diBeranda,
+        berat_gram: Number(berat),
+        ...(fotoUrl ? { foto: fotoUrl } : {}),
         item: dipilih.map(([id, qty]) => ({ produk_id: Number(id), qty })),
       };
       if (paket) await api.patch<Paket>(`/admin/paket/${paket.id}`, muatan);
@@ -401,6 +437,14 @@ export function ModalBuatPaket({
         </div>
 
         <Input label="Harga paket (Rp)" inputMode="numeric" value={harga} onChange={(e) => setHarga(e.target.value)} />
+        <Input
+          label="Berat paket (gram)"
+          wajib
+          inputMode="numeric"
+          value={berat}
+          onChange={(e) => setBerat(e.target.value)}
+          hint="Dipakai untuk menghitung ongkos kirim."
+        />
         <p className="text-[12px] text-muted">
           {dipilih.length} produk dipilih · Harga normal {rupiah(hargaNormal)}
         </p>
@@ -430,7 +474,14 @@ export function ModalBuatPaket({
           Tampilkan di Rekomendasi Paket (beranda)
         </label>
 
-        <InputFoto galat={galatFoto} onPilih={(file) => setGalatFoto(file ? validasiFoto(file) : null)} />
+        <InputFoto
+          galat={galatFoto}
+          onPilih={(file) => {
+            const galatBaru = file ? validasiFoto(file) : null;
+            setGalatFoto(galatBaru);
+            setBerkasFoto(galatBaru ? null : file);
+          }}
+        />
 
         {galat ? (
           <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-[13px] text-danger">

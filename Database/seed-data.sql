@@ -46,23 +46,23 @@ OVERRIDING SYSTEM VALUE VALUES
 -- ---------------------------------------------------------------------
 INSERT INTO ProdukEntity
   (produkID, namaProduk, kategori, deskripsi, hargaSatuan, stokTersedia,
-   fotoProduk, isAktif, ukuran)
+   fotoProduk, isAktif, ukuran, beratGram)
 OVERRIDING SYSTEM VALUE VALUES
   (1, 'Tembakau Racik Original', 'Tembakau',
    'Racikan original untuk pemakaian harian. Aroma tanah dan kayu manis yang tenang, cocok untuk peracik pemula.',
-   45000, 24, '/img/kategori/tembakau.svg', true, '50g'),
+   45000, 24, '/img/kategori/tembakau.svg', true, '50g', 50),
   (2, 'Papir Reguler', 'Papir',
    'Papir tipis tanpa rasa tambahan. Isi 32 lembar per bungkus.',
-   12000, 80, '/img/kategori/papir.svg', true, '32 lembar'),
+   12000, 80, '/img/kategori/papir.svg', true, '32 lembar', 20),
   (3, 'Filter Karbon', 'Filter',
    'Filter dengan lapisan karbon aktif untuk menyaring sebagian tar.',
-   15000, 60, '/img/kategori/filter.svg', true, '20 pcs'),
+   15000, 60, '/img/kategori/filter.svg', true, '20 pcs', 80),
   (4, 'Alat Linting Manual', 'Aksesori',
    'Alat linting manual berbahan kuningan dengan permukaan antislip.',
-   25000, 25, '/img/kategori/aksesori.svg', true, '1 pcs'),
+   25000, 25, '/img/kategori/aksesori.svg', true, '1 pcs', 50),
   (5, 'Paket Bundling Hemat', 'Paket',
    'Paket hemat berisi tembakau, papir, dan filter dalam satu pembelian.',
-   65000, 24, '/img/kategori/paket.svg', true, '1 set');
+   65000, 24, '/img/kategori/paket.svg', true, '1 set', 250);
 
 -- ---------------------------------------------------------------------
 -- 3. Varian tembakau: 50g/100g x Original/Menthol

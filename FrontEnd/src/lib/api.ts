@@ -94,3 +94,22 @@ export async function unduhBerkas(path: string): Promise<{ blob: Blob; nama: str
     throw new ApiError("Tidak dapat menghubungi server. Coba lagi.", 0);
   }
 }
+
+/** Unggah foto produk/paket ke backend (diteruskan ke Supabase Storage). */
+export async function unggahFoto(file: File): Promise<string> {
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch(`${BASE_URL}/api/admin/upload/foto`, {
+      method: "POST",
+      credentials: "include",
+      body: form,
+    });
+    if (res.status === 401) sesiKedaluwarsa("/admin/upload/foto");
+    const json: unknown = await res.json().catch(() => null);
+    return baca<{ url: string }>(res.status, json).data.url;
+  } catch (error: unknown) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError("Tidak dapat menghubungi server. Coba lagi.", 0);
+  }
+}

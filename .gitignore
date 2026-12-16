@@ -31,6 +31,7 @@ Thumbs.db
 __pycache__/
 *.py[cod]
 .pytest_cache/
+BackEnd/uploads/
 
 # referensi desain (ekstraksi zip prototype)
 .design-ref/

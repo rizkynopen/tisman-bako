@@ -2,11 +2,13 @@ import { Link, useNavigate } from "react-router-dom";
 import { ProductImage } from "@/components/product/ProductImage";
 import { Button } from "@/components/ui/Button";
 import { QtyStepper } from "@/components/ui/QtyStepper";
+import { useToast } from "@/components/ui/Toast";
 import { useCart } from "@/context/CartContext";
 import { rupiah } from "@/lib/format";
 
 function BarisKeranjang() {
   const { item, ubahQty, hapus } = useCart();
+  const { tampilkan } = useToast();
   return (
     <>
       {item.map((i) => (
@@ -24,18 +26,31 @@ function BarisKeranjang() {
               {i.varian ? ` · ${i.varian}` : ""}
             </p>
             <p className="mt-0.5 text-[12px] text-muted">{rupiah(i.harga)}</p>
+            {(i.opsi ?? []).map((o) => (
+              <p key={o.produk_id} className="mt-0.5 text-[11px] text-muted">
+                + {o.nama} ×{o.qty} · {rupiah(o.harga * o.qty)}
+              </p>
+            ))}
           </div>
 
           <QtyStepper
             nilai={i.qty}
             max={i.stok}
-            onChange={(qty) => ubahQty(i.kunci, qty)}
+            onChange={(qty) => {
+              void ubahQty(i.kunci, qty).catch((err: unknown) =>
+                tampilkan(err instanceof Error ? err.message : "Gagal mengubah jumlah.", "galat"),
+              );
+            }}
             label={`Jumlah ${i.nama}`}
           />
 
           <button
             type="button"
-            onClick={() => hapus(i.kunci)}
+            onClick={() => {
+              void hapus(i.kunci).catch((err: unknown) =>
+                tampilkan(err instanceof Error ? err.message : "Gagal menghapus item.", "galat"),
+              );
+            }}
             className="rounded-lg px-2 py-1 text-[13px] font-medium text-accent transition-colors duration-[120ms] hover:text-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             Hapus
@@ -47,8 +62,16 @@ function BarisKeranjang() {
 }
 
 export function KeranjangPage() {
-  const { item, subtotal } = useCart();
+  const { item, subtotal, memuat } = useCart();
   const navigate = useNavigate();
+
+  if (memuat) {
+    return (
+      <section className="container-page py-10">
+        <p className="text-[13px] text-muted">Memuat keranjang…</p>
+      </section>
+    );
+  }
 
   if (item.length === 0) {
     return (

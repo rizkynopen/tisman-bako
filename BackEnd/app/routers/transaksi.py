@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+import logging
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from .. import config, midtrans
 from ..db import execute, fetch_one, fetch_rows, fetch_value, get_db
 from ..errors import ApiError, ok
 from ..mappers import FOTO_KATEGORI, FOTO_PLACEHOLDER, angka, iso
+from ..ongkir import OngkirError, hitung_tarif_rajaongkir
 from ..security import current_pembeli
 from ..stok import sinkron_stok_paket
 
 router = APIRouter(tags=["transaksi"])
+logger = logging.getLogger("tisman.transaksi")
 
 KURIR_VALID = ("J&T Reguler", "JNE Reguler")
 
@@ -36,6 +42,7 @@ class BarisIn(BaseModel):
 class RingkasanIn(BaseModel):
     items: list[BarisIn] = Field(default_factory=list)
     kurir: str = "J&T Reguler"
+    kota: str = ""
     kode_pos: str = "28111"
 
 
@@ -43,17 +50,29 @@ class PesananIn(RingkasanIn):
     alamat: str = ""
     setuju_tnc: bool = False
     alamat_id: int | None = None
+    dari_keranjang: bool = False
 
 
 # -------------------------------------------------------------------- helper
 
-def hitung_ongkir(kurir: str, kode_pos: str) -> int:
+def _tarif_zona(kurir: str, kode_pos: str) -> int:
     if kurir not in KURIR_VALID:
         raise ApiError(422, "Kurir tidak dikenal.")
     zona_a = (kode_pos or "").strip() == "28111"
     if kurir == "J&T Reguler":
         return 10000 if zona_a else 12000
     return 12000 if zona_a else 14000
+
+
+def hitung_ongkir(kurir: str, kode_pos: str, kota: str = "", berat_gram: int = 0) -> int:
+    if kurir not in KURIR_VALID:
+        raise ApiError(422, "Kurir tidak dikenal.")
+    if config.RAJAONGKIR_AKTIF and berat_gram > 0:
+        try:
+            return hitung_tarif_rajaongkir(kurir, kota, kode_pos, berat_gram)
+        except OngkirError as exc:
+            logger.warning("RajaOngkir gagal, memakai tabel zona: %s", exc)
+    return _tarif_zona(kurir, kode_pos)
 
 
 def jalankan_tugas_otomatis(con) -> None:
@@ -80,6 +99,8 @@ def jalankan_tugas_otomatis(con) -> None:
             "UPDATE pesananentity SET statuspesanan = 'Dibatalkan' WHERE transaksiid = %s AND statuspesanan = 'Menunggu Pembayaran'",
             (r["kode"],),
         )
+        if config.MIDTRANS_AKTIF:
+            midtrans.batalkan_transaksi(r["kode"])
     execute(
         con,
         """
@@ -100,7 +121,8 @@ def _siapkan_baris(con, b: BarisIn, periksa_stok: bool) -> dict:
         con,
         """
         SELECT produkid AS id, namaproduk AS nama, kategori, hargasatuan AS harga,
-               stoktersedia AS stok, isaktif AS aktif, varianberat, varianrasa
+               stoktersedia AS stok, isaktif AS aktif, varianberat, varianrasa,
+               beratgram AS berat_produk
         FROM produkentity WHERE produkid = %s
         """,
         (int(b.produk_id),),
@@ -122,7 +144,8 @@ def _siapkan_baris(con, b: BarisIn, periksa_stok: bool) -> dict:
         v = fetch_one(
             con,
             """
-            SELECT varianid AS id, berat, rasa, harga, stok, isaktif AS aktif
+            SELECT varianid AS id, berat, rasa, harga, stok, isaktif AS aktif,
+                   beratgram AS berat_varian
             FROM produkvarianentity
             WHERE varianid = %s AND produkid = %s
             """,
@@ -138,7 +161,8 @@ def _siapkan_baris(con, b: BarisIn, periksa_stok: bool) -> dict:
             v = fetch_one(
                 con,
                 """
-                SELECT varianid AS id, berat, rasa, harga, stok, isaktif AS aktif
+                SELECT varianid AS id, berat, rasa, harga, stok, isaktif AS aktif,
+                       beratgram AS berat_varian
                 FROM produkvarianentity
                 WHERE produkid = %s AND isaktif = true
                 ORDER BY (stok > 0) DESC, varianid
@@ -155,7 +179,8 @@ def _siapkan_baris(con, b: BarisIn, periksa_stok: bool) -> dict:
             v = fetch_one(
                 con,
                 """
-                SELECT varianid AS id, berat, rasa, harga, stok, isaktif AS aktif
+                SELECT varianid AS id, berat, rasa, harga, stok, isaktif AS aktif,
+                       beratgram AS berat_varian
                 FROM produkvarianentity
                 WHERE produkid = %s AND isaktif = true
                   AND lower(coalesce(berat, '')) = lower(%s)
@@ -178,7 +203,7 @@ def _siapkan_baris(con, b: BarisIn, periksa_stok: bool) -> dict:
             con,
             """
             SELECT produkid AS id, namaproduk AS nama, hargasatuan AS harga,
-                   stoktersedia AS stok, isaktif AS aktif
+                   stoktersedia AS stok, isaktif AS aktif, beratgram AS berat_opsi
             FROM produkentity WHERE produkid = %s
             """,
             (int(o.produk_id),),
@@ -194,8 +219,15 @@ def _siapkan_baris(con, b: BarisIn, periksa_stok: bool) -> dict:
                 "nama": op["nama"],
                 "harga": angka(op["harga"]),
                 "qty": oqty,
+                "berat_gram": int(op["berat_opsi"] or 0),
             }
         )
+
+    berat_gram = 0
+    if v and v.get("berat_varian") is not None:
+        berat_gram = int(v["berat_varian"])
+    elif p.get("berat_produk") is not None:
+        berat_gram = int(p["berat_produk"])
 
     return {
         "produk_id": int(p["id"]),
@@ -207,6 +239,7 @@ def _siapkan_baris(con, b: BarisIn, periksa_stok: bool) -> dict:
         "varian_rasa": (v["rasa"] if v else p["varianrasa"]) or None,
         "opsi": opsi,
         "stok": stok,
+        "berat_gram": berat_gram,
     }
 
 
@@ -215,6 +248,15 @@ def _hitung_subtotal(baris: list[dict]) -> int:
         b["harga"] * b["qty"] + sum(o["harga"] * o["qty"] for o in b["opsi"])
         for b in baris
     )
+
+
+def _berat_total(baris: list[dict]) -> int:
+    total = 0
+    for b in baris:
+        total += int(b["berat_gram"]) * int(b["qty"])
+        for o in b["opsi"]:
+            total += int(o["berat_gram"]) * int(o["qty"])
+    return total
 
 
 def _pilih_alamat(con, user_id: int, alamat_id: int | None, teks: str) -> dict:
@@ -369,7 +411,9 @@ def _peta_pesanan(con, rows: list[dict]) -> list[dict]:
 def ringkasan(payload: RingkasanIn, user: dict = Depends(current_pembeli), con=Depends(get_db)):
     baris = [_siapkan_baris(con, b, periksa_stok=False) for b in payload.items]
     subtotal = _hitung_subtotal(baris)
-    ongkir = hitung_ongkir(payload.kurir, payload.kode_pos)
+    if not (payload.kode_pos or "").strip() or not (payload.kota or "").strip():
+        raise ApiError(422, "Lengkapi kota dan kode pos alamat pengiriman.")
+    ongkir = hitung_ongkir(payload.kurir, payload.kode_pos, payload.kota, _berat_total(baris))
     return ok({"subtotal": subtotal, "ongkir": ongkir, "total": subtotal + ongkir})
 
 
@@ -387,12 +431,13 @@ def buat_pesanan(payload: PesananIn, user: dict = Depends(current_pembeli), con=
     user_id = int(user["id"])
     alamat = _pilih_alamat(con, user_id, payload.alamat_id, payload.alamat)
     kode_pos = (payload.kode_pos or alamat["kodepos"] or "").strip()
-    if not kode_pos:
-        kode_pos = "28111"
+    kota = (alamat["kotakabupaten"] or "").strip()
+    if not kode_pos or not kota:
+        raise ApiError(422, "Lengkapi kota dan kode pos alamat pengiriman.")
 
     baris = [_siapkan_baris(con, b, periksa_stok=True) for b in payload.items]
     subtotal = _hitung_subtotal(baris)
-    ongkir = hitung_ongkir(payload.kurir, kode_pos)
+    ongkir = hitung_ongkir(payload.kurir, kode_pos, kota, _berat_total(baris))
     total = subtotal + ongkir
 
     cur = execute(
@@ -450,6 +495,30 @@ def buat_pesanan(payload: PesananIn, user: dict = Depends(current_pembeli), con=
         (kode, f"QRIS-{kode}", total),
     )
     batas = cur_bayar.fetchone()[0]
+    if config.MIDTRANS_AKTIF:
+        try:
+            respons_qris = midtrans.buat_qris(kode, int(total))
+            qr_url = midtrans.url_qr(respons_qris)
+            if not qr_url:
+                raise midtrans.MidtransError("URL QRIS tidak ditemukan pada respons Midtrans.")
+        except midtrans.MidtransError as exc:
+            logger.warning("Gagal membuat QRIS Midtrans untuk %s: %s", kode, exc)
+            raise ApiError(502, "Gagal membuat pembayaran QRIS. Coba lagi.") from exc
+        execute(
+            con,
+            "UPDATE pembayaranentity SET kodeqris = %s WHERE transaksiid = %s",
+            (qr_url, kode),
+        )
+    if payload.dari_keranjang:
+        execute(
+            con,
+            """
+            DELETE FROM itemkeranjangentity i
+            USING keranjangentity k
+            WHERE i.keranjangid = k.keranjangid AND k.useridorsessionid = %s
+            """,
+            (user_id,),
+        )
     return ok({"kode": kode, "total": angka(total), "batas_bayar_at": iso(batas)})
 
 
@@ -462,7 +531,8 @@ def instruksi_pembayaran(
         con,
         """
         SELECT p.transaksiid AS kode, p.totalbayar AS total,
-               p.statuspesanan AS status, pb.bataswaktu15menit AS batas
+               p.statuspesanan AS status, pb.bataswaktu15menit AS batas,
+               pb.kodeqris AS kode_qris
         FROM pesananentity p
         LEFT JOIN pembayaranentity pb ON pb.transaksiid = p.transaksiid
         WHERE p.transaksiid = %s AND p.userid = %s
@@ -471,14 +541,137 @@ def instruksi_pembayaran(
     )
     if not r:
         raise ApiError(404, "Pesanan tidak ditemukan.")
+    qr_url = (
+        str(r["kode_qris"])
+        if config.MIDTRANS_AKTIF
+        and str(r["kode_qris"] or "").startswith(("http://", "https://"))
+        else None
+    )
     return ok(
         {
             "kode": r["kode"],
             "total": angka(r["total"]),
             "batas_bayar_at": iso(r["batas"]),
             "status": r["status"],
+            "qr_url": qr_url,
+            "mode": "midtrans" if config.MIDTRANS_AKTIF else "manual",
         }
     )
+
+
+def _proses_pelunasan(con, kode: str, pembayaran_id: int) -> None:
+    """Tandai lunas + potong stok; pemanggil wajib memegang lock baris pembayaran."""
+    items = fetch_rows(
+        con,
+        """
+        SELECT i.itempesananid AS id, i.produkid, i.jumlah, i.varianid, i.namaproduk
+        FROM itempesananentity i
+        WHERE i.transaksiid = %s
+        ORDER BY i.itempesananid
+        """,
+        (kode,),
+    )
+    for it in items:
+        qty = int(it["jumlah"])
+        if it["varianid"] is not None:
+            v = fetch_one(
+                con,
+                "SELECT stok FROM produkvarianentity WHERE varianid = %s",
+                (int(it["varianid"]),),
+            )
+            stok = int(v["stok"]) if v else 0
+        else:
+            p = fetch_one(
+                con,
+                "SELECT stoktersedia FROM produkentity WHERE produkid = %s",
+                (int(it["produkid"]),),
+            )
+            stok = int(p["stoktersedia"]) if p else 0
+        if qty > stok:
+            raise ApiError(409, f"Stok {it['namaproduk']} tidak mencukupi (tersisa {stok}).")
+
+    opsi = fetch_rows(
+        con,
+        """
+        SELECT o.opsipesananid AS id, o.produkid, o.jumlah, o.namaproduk
+        FROM opsipesananentity o
+        JOIN itempesananentity i ON i.itempesananid = o.itempesananid
+        WHERE i.transaksiid = %s
+        ORDER BY o.opsipesananid
+        """,
+        (kode,),
+    )
+    for o in opsi:
+        p = fetch_one(
+            con,
+            "SELECT stoktersedia FROM produkentity WHERE produkid = %s",
+            (int(o["produkid"]),),
+        )
+        stok = int(p["stoktersedia"]) if p else 0
+        if int(o["jumlah"]) > stok:
+            raise ApiError(409, f"Stok {o['namaproduk']} tidak mencukupi (tersisa {stok}).")
+
+    execute(
+        con,
+        "UPDATE pembayaranentity SET statuspembayaran = 'Berhasil', waktubayar = now() WHERE pembayaranid = %s",
+        (pembayaran_id,),
+    )
+    execute(
+        con,
+        "UPDATE pesananentity SET statuspesanan = 'Diproses' WHERE transaksiid = %s",
+        (kode,),
+    )
+    for it in items:
+        qty = int(it["jumlah"])
+        if it["varianid"] is not None:
+            cur = execute(
+                con,
+                "UPDATE produkvarianentity SET stok = stok - %s WHERE varianid = %s AND stok >= %s",
+                (qty, int(it["varianid"]), qty),
+            )
+            if cur.rowcount == 0:
+                raise ApiError(409, f"Stok {it['namaproduk']} tidak mencukupi.")
+            execute(
+                con,
+                "UPDATE produkentity SET stoktersedia = GREATEST(stoktersedia - %s, 0) WHERE produkid = %s",
+                (qty, int(it["produkid"])),
+            )
+        else:
+            cur = execute(
+                con,
+                "UPDATE produkentity SET stoktersedia = stoktersedia - %s WHERE produkid = %s AND stoktersedia >= %s",
+                (qty, int(it["produkid"]), qty),
+            )
+            if cur.rowcount == 0:
+                raise ApiError(409, f"Stok {it['namaproduk']} tidak mencukupi.")
+        execute(
+            con,
+            """
+            INSERT INTO mutasistokentity
+              (produkid, jenismutasi, jumlah, keterangan, namapemasok, dicatatoleh)
+            VALUES (%s, 'Penjualan', %s, %s, NULL, NULL)
+            """,
+            (int(it["produkid"]), qty, f"Pesanan {kode}"),
+        )
+    for o in opsi:
+        qty = int(o["jumlah"])
+        cur = execute(
+            con,
+            "UPDATE produkentity SET stoktersedia = stoktersedia - %s WHERE produkid = %s AND stoktersedia >= %s",
+            (qty, int(o["produkid"]), qty),
+        )
+        if cur.rowcount == 0:
+            raise ApiError(409, f"Stok {o['namaproduk']} tidak mencukupi.")
+        execute(
+            con,
+            """
+            INSERT INTO mutasistokentity
+              (produkid, jenismutasi, jumlah, keterangan, namapemasok, dicatatoleh)
+            VALUES (%s, 'Penjualan', %s, %s, NULL, NULL)
+            """,
+            (int(o["produkid"]), qty, f"Pesanan {kode} (opsi)"),
+        )
+    sinkron_stok_paket(con)
 
 
 @router.post("/pembayaran/{kode}/konfirmasi")
@@ -502,6 +695,39 @@ def konfirmasi_pembayaran(kode: str, user: dict = Depends(current_pembeli), con=
         return ok(None, message="Pembayaran sudah diterima.")
     if row["status"] != "Menunggu Pembayaran" or row["status_bayar"] != "Menunggu":
         raise ApiError(409, "Pesanan sudah dibatalkan.")
+    if config.MIDTRANS_AKTIF:
+        try:
+            status_midtrans = midtrans.cek_status(kode)
+        except midtrans.MidtransError as exc:
+            logger.warning("Cek status Midtrans gagal untuk %s: %s", kode, exc)
+            raise ApiError(502, "Gagal memeriksa status pembayaran. Coba lagi.") from exc
+        if midtrans.status_lunas(status_midtrans):
+            _proses_pelunasan(con, kode, int(row["pembayaranid"]))
+            return ok(None, message="Pembayaran diterima.")
+        if midtrans.status_gagal(status_midtrans) or row["lewat"]:
+            execute(
+                con,
+                "UPDATE pembayaranentity SET statuspembayaran = 'Kedaluwarsa' WHERE pembayaranid = %s",
+                (int(row["pembayaranid"]),),
+            )
+            execute(
+                con,
+                "UPDATE pesananentity SET statuspesanan = 'Dibatalkan' WHERE transaksiid = %s",
+                (kode,),
+            )
+            if row["lewat"] and not midtrans.status_gagal(status_midtrans):
+                midtrans.batalkan_transaksi(kode)
+            return JSONResponse(
+                status_code=409,
+                content={"ok": False, "message": "Batas waktu pembayaran sudah lewat."},
+            )
+        return JSONResponse(
+            status_code=409,
+            content={
+                "ok": False,
+                "message": "Pembayaran belum diterima. Selesaikan pembayaran lalu coba lagi.",
+            },
+        )
     if row["lewat"]:
         execute(
             con,
@@ -634,6 +860,64 @@ def konfirmasi_pembayaran(kode: str, user: dict = Depends(current_pembeli), con=
 
     sinkron_stok_paket(con)
     return ok(None, message="Pembayaran diterima.")
+
+
+@router.post("/pembayaran/midtrans/notifikasi")
+async def midtrans_notifikasi(request: Request, con=Depends(get_db)):
+    if not config.MIDTRANS_AKTIF:
+        raise ApiError(503, "Midtrans belum dikonfigurasi.")
+    try:
+        payload = await request.json()
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(400, "Payload notifikasi tidak valid.") from exc
+    if not isinstance(payload, dict) or not midtrans.verifikasi_notifikasi(payload):
+        raise ApiError(403, "Signature notifikasi tidak valid.")
+
+    kode = str(payload.get("order_id") or "")
+    row = fetch_one(
+        con,
+        """
+        SELECT p.transaksiid AS kode, p.statuspesanan AS status,
+               pb.pembayaranid, pb.statuspembayaran AS status_bayar,
+               pb.nominaltagihan AS nominal
+        FROM pesananentity p
+        JOIN pembayaranentity pb ON pb.transaksiid = p.transaksiid
+        WHERE p.transaksiid = %s
+        FOR UPDATE
+        """,
+        (kode,),
+    )
+    if not row:
+        raise ApiError(404, "Pesanan tidak ditemukan.")
+    try:
+        if Decimal(str(payload.get("gross_amount"))) != Decimal(str(row["nominal"])):
+            raise ApiError(400, "Nominal notifikasi tidak sesuai.")
+    except (ArithmeticError, ValueError) as exc:
+        raise ApiError(400, "Nominal notifikasi tidak valid.") from exc
+
+    status = str(payload.get("transaction_status") or "").lower()
+    if status in ("settlement", "capture"):
+        if row["status_bayar"] == "Berhasil":
+            return ok(None, message="Pembayaran sudah diterima.")
+        if row["status"] != "Menunggu Pembayaran" or row["status_bayar"] != "Menunggu":
+            logger.warning("Notifikasi lunas diabaikan untuk %s (status %s/%s)", kode, row["status"], row["status_bayar"])
+            return ok(None, message="Notifikasi diterima.")
+        _proses_pelunasan(con, kode, int(row["pembayaranid"]))
+        return ok(None, message="Pembayaran diterima.")
+    if status in ("expire", "cancel", "deny", "failure"):
+        if row["status_bayar"] == "Menunggu" and row["status"] == "Menunggu Pembayaran":
+            execute(
+                con,
+                "UPDATE pembayaranentity SET statuspembayaran = 'Kedaluwarsa' WHERE pembayaranid = %s",
+                (int(row["pembayaranid"]),),
+            )
+            execute(
+                con,
+                "UPDATE pesananentity SET statuspesanan = 'Dibatalkan' WHERE transaksiid = %s",
+                (kode,),
+            )
+        return ok(None, message="Notifikasi diterima.")
+    return ok(None, message="Notifikasi diterima.")
 
 
 @router.get("/pesanan")

@@ -32,8 +32,29 @@ export interface Produk {
   status_stok: StatusStok;
   foto: string;
   varian: Varian[];
+  /** Berat produk (gram) untuk perhitungan ongkir. */
+  berat_gram?: number | null;
   /** Status aktif produk (hanya dikirim backend; data mock tidak memilikinya). */
   is_aktif?: boolean;
+}
+
+/** Produk komponen tambahan opsional (Papir/Filter) dari backend. */
+export interface OpsiProduk {
+  produk_id: number;
+  nama: string;
+  harga: number;
+  stok: number;
+  foto: string | null;
+  kategori?: string;
+}
+
+export interface OpsiKeranjang {
+  id?: number;
+  produk_id: number;
+  nama: string;
+  harga: number;
+  qty: number;
+  foto?: string | null;
 }
 
 export interface ItemPaket {
@@ -55,6 +76,7 @@ export interface Paket {
   /** Tampil di bagian "Rekomendasi Paket" beranda. */
   tampil_beranda: boolean;
   foto: string;
+  berat_gram?: number | null;
   item: ItemPaket[];
   /** Status aktif paket (hanya dikirim backend; data mock tidak memilikinya). */
   aktif?: boolean;
@@ -123,7 +145,8 @@ export interface BarisCheckout {
   /** Teks varian dari keranjang lama (mis. "50g · Original"). */
   varian_nama?: string | null;
   qty: number;
-}
+  opsi?: { produk_id: number; qty: number }[];
+  }
 
 export interface RingkasanCheckout {
   subtotal: number;
@@ -167,7 +190,9 @@ export interface InstruksiPembayaran {
   total: number;
   batas_bayar_at: string;
   status: StatusPesanan;
-}
+  qr_url?: string | null;
+  mode?: "midtrans" | "manual";
+  }
 
 export interface Alamat {
   id: number;

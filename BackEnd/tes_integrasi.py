@@ -13,13 +13,23 @@ import json
 import os
 import sys
 import uuid
+import base64
+import hashlib
+from pathlib import Path
 from datetime import datetime, timezone
 
 os.environ.setdefault("OTP_DEV_CODE", "123456")
+os.environ.setdefault("SMTP_HOST", "")
+os.environ.setdefault("SMTP_USER", "")
+os.environ.setdefault("RAJAONGKIR_API_KEY", "")
+os.environ.setdefault("SUPABASE_URL", "")
+os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "")
+os.environ.setdefault("MIDTRANS_SERVER_KEY", "")
 
 from fastapi.testclient import TestClient
 
 import app.db as db
+from app import config
 from app.main import app
 
 con = db.buka_koneksi()
@@ -35,6 +45,7 @@ klien_budi = TestClient(app)
 klien_admin = TestClient(app)
 
 gagal = 0
+berkas_uji: list[Path] = []
 
 
 def cek(nama: str, kondisi: bool, info: str = "") -> None:
@@ -68,6 +79,8 @@ try:
             "no_hp": "081234567890",
             "password": "Uji12345",
             "alamat_lengkap": "Jalan Uji No. 1",
+            "kota": "Pekanbaru",
+            "kode_pos": "28111",
             "setuju_usia_21": True,
         },
     )
@@ -77,7 +90,14 @@ try:
     cek("login user uji", r.status_code == 200 and b["data"]["role"] == "pembeli", str(b)[:160])
 
     r, b = panggil(klien_budi, "GET", "/api/alamat")
-    cek("alamat awal dari register", r.status_code == 200 and len(b["data"]) == 1, str(b)[:160])
+    cek(
+        "alamat awal dari register (kota & kode pos tersimpan)",
+        r.status_code == 200
+        and len(b["data"]) == 1
+        and b["data"][0]["kota"] == "Pekanbaru"
+        and b["data"][0]["kode_pos"] == "28111",
+        str(b)[:160],
+    )
 
     r, b = panggil(
         klien_budi,
@@ -94,6 +114,71 @@ try:
     alamat_id = b.get("data", {}).get("id")
     cek("tambah alamat", r.status_code == 200 and alamat_id is not None)
 
+    # ---------------------------------------------------------- keranjang DB
+    tamu = TestClient(app)
+    r, b = panggil(tamu, "GET", "/api/opsi")
+    cek(
+        "daftar opsi dari database",
+        r.status_code == 200 and len(b["data"]) == 2 and "Papir Reguler" in [o["nama"] for o in b["data"]],
+        str(b)[:160],
+    )
+    r, b = panggil(tamu, "GET", "/api/keranjang", expect=(401,))
+    cek("keranjang guest ditolak", r.status_code == 401, str(r.status_code))
+
+    panggil(klien_budi, "DELETE", "/api/keranjang")
+    r, b = panggil(
+        klien_budi,
+        "POST",
+        "/api/keranjang/item",
+        json={
+            "produk_id": 1,
+            "varian_id": 1,
+            "qty": 2,
+            "opsi": [{"produk_id": 2, "qty": 1}],
+        },
+    )
+    item_keranjang = b.get("data", {}).get("item", [])
+    cek(
+        "tambah item keranjang + opsi",
+        r.status_code == 200
+        and len(item_keranjang) == 1
+        and item_keranjang[0]["qty"] == 2
+        and len(item_keranjang[0]["opsi"]) == 1
+        and b["data"]["subtotal"] == 102000,
+        str(b)[:200],
+    )
+    item_id = item_keranjang[0]["id"] if item_keranjang else None
+    r, b = panggil(
+        klien_budi,
+        "POST",
+        "/api/keranjang/item",
+        json={"produk_id": 1, "varian_id": 1, "qty": 1},
+    )
+    cek(
+        "tambah item sama menggabung qty, opsi lama tetap",
+        r.status_code == 200
+        and b["data"]["item"][0]["qty"] == 3
+        and len(b["data"]["item"][0]["opsi"]) == 1,
+        str(b)[:160],
+    )
+    r, b = panggil(klien_budi, "PATCH", f"/api/keranjang/item/{item_id}", json={"qty": 1})
+    cek("ubah qty keranjang", r.status_code == 200 and b["data"]["item"][0]["qty"] == 1, str(b)[:120])
+    r, b = panggil(klien_budi, "PATCH", f"/api/keranjang/item/{item_id}", json={"qty": 9999}, expect=(409,))
+    cek("qty melebihi stok ditolak", r.status_code == 409, str(r.status_code))
+
+    r, b = panggil(
+        klien_budi,
+        "POST",
+        "/api/keranjang/item",
+        json={"produk_id": 2, "qty": 1},
+    )
+    cek("tambah item kedua", r.status_code == 200 and len(b["data"]["item"]) == 2, str(b)[:120])
+    item_kedua = next((i["id"] for i in b["data"]["item"] if i["produk_id"] == 2), None)
+    r, b = panggil(klien_budi, "DELETE", f"/api/keranjang/item/{item_kedua}")
+    cek("hapus item keranjang", r.status_code == 200 and len(b["data"]["item"]) == 1, str(b)[:120])
+    r, b = panggil(klien_budi, "DELETE", "/api/keranjang")
+    cek("kosongkan keranjang", r.status_code == 200 and b["data"]["item"] == [], str(b)[:120])
+
     r, b = panggil(
         klien_budi,
         "POST",
@@ -101,6 +186,7 @@ try:
         json={
             "items": [{"produk_id": 1, "varian_id": None, "varian_nama": "50g · Original", "qty": 1}],
             "kurir": "J&T Reguler",
+            "kota": "Pekanbaru",
             "kode_pos": "28111",
         },
     )
@@ -109,7 +195,7 @@ try:
         klien_budi,
         "POST",
         "/api/checkout/ringkasan",
-        json={"items": [{"produk_id": 1, "varian_id": None, "qty": 1}], "kurir": "J&T Reguler", "kode_pos": "28111"},
+        json={"items": [{"produk_id": 1, "varian_id": None, "qty": 1}], "kurir": "J&T Reguler", "kota": "Pekanbaru", "kode_pos": "28111"},
     )
     cek(
         "varian kosong memakai varian tersedia",
@@ -120,7 +206,7 @@ try:
         klien_budi,
         "POST",
         "/api/checkout/ringkasan",
-        json={"items": [{"produk_id": 1, "varian_id": 999999, "qty": 1}], "kurir": "J&T Reguler", "kode_pos": "28111"},
+        json={"items": [{"produk_id": 1, "varian_id": 999999, "qty": 1}], "kurir": "J&T Reguler", "kota": "Pekanbaru", "kode_pos": "28111"},
         expect=(422,),
     )
     cek("varian_id tidak dikenal ditolak", r.status_code == 422, str(b)[:120])
@@ -134,7 +220,7 @@ try:
         klien_budi,
         "POST",
         "/api/checkout/ringkasan",
-        json={"items": items, "kurir": "J&T Reguler", "kode_pos": "28111"},
+        json={"items": items, "kurir": "J&T Reguler", "kota": "Pekanbaru", "kode_pos": "28111"},
     )
     # subtotal = 45000 + 24000 + 15000 + opsi 25000 = 109000; ongkir 10000
     cek("ringkasan checkout", r.status_code == 200 and b["data"]["total"] == 119000, str(b)[:200])
@@ -154,6 +240,7 @@ try:
     )
     kode = b.get("data", {}).get("kode")
     cek("buat pesanan", r.status_code == 200 and bool(kode) and b["data"]["total"] == 119000, str(b)[:200])
+    total_awal = int(b["data"]["total"]) if r.status_code == 200 else 0
 
     stok_sebelum = db.fetch_value(con, "SELECT stok FROM produkvarianentity WHERE varianid = 1")
     stok_produk_sebelum = db.fetch_value(con, "SELECT stoktersedia FROM produkentity WHERE produkid = 1")
@@ -175,6 +262,41 @@ try:
 
     r, b = panggil(klien_budi, "GET", f"/api/pembayaran/{kode}")
     cek("instruksi pembayaran", r.status_code == 200 and b["data"]["status"] == "Menunggu Pembayaran", str(b)[:160])
+
+    # Webhook Midtrans: signature diverifikasi, lalu stok dipotong (R7/E2E sandbox).
+    config.MIDTRANS_SERVER_KEY = "server-key-uji"
+    config.MIDTRANS_AKTIF = True
+    try:
+        gross = f"{total_awal}.00"
+        payload_midtrans = {
+            "order_id": kode,
+            "status_code": "200",
+            "gross_amount": gross,
+            "transaction_status": "settlement",
+            "payment_type": "qris",
+            "signature_key": hashlib.sha512(
+                (kode + "200" + gross + config.MIDTRANS_SERVER_KEY).encode()
+            ).hexdigest(),
+        }
+        payload_salah = {**payload_midtrans, "signature_key": "salah"}
+        r, b = panggil(
+            klien_budi,
+            "POST",
+            "/api/pembayaran/midtrans/notifikasi",
+            json=payload_salah,
+            expect=(403,),
+        )
+        cek("webhook signature salah ditolak", r.status_code == 403, str(r.status_code))
+        r, b = panggil(
+            klien_budi,
+            "POST",
+            "/api/pembayaran/midtrans/notifikasi",
+            json=payload_midtrans,
+        )
+        cek("webhook Midtrans menandai lunas", r.status_code == 200, str(b)[:120])
+    finally:
+        config.MIDTRANS_SERVER_KEY = ""
+        config.MIDTRANS_AKTIF = False
 
     r, b = panggil(klien_budi, "POST", f"/api/pembayaran/{kode}/konfirmasi")
     cek("konfirmasi pembayaran", r.status_code == 200, str(b)[:120])
@@ -211,14 +333,61 @@ try:
     r, b = panggil(klien_admin, "POST", "/api/auth/login", json={"identitas": "admin", "password": "Admin123"})
     cek("login admin", r.status_code == 200 and b["data"]["role"] == "admin", str(b)[:120])
 
+    png_kecil = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nWQAAAAASUVORK5CYII="
+    )
+    r = klien_admin.post(
+        "/api/admin/upload/foto", files={"file": ("uji.png", png_kecil, "image/png")}
+    )
+    foto_uji = r.json().get("data", {}).get("url") if r.status_code == 200 else None
+    if isinstance(foto_uji, str) and foto_uji.startswith("/api/uploads/"):
+        berkas_uji.append(Path(foto_uji.replace("/api/uploads/", "uploads/")))
+    cek(
+        "unggah foto produk",
+        r.status_code == 200 and isinstance(foto_uji, str) and foto_uji.startswith("/api/uploads/"),
+        str(r.status_code),
+    )
+    if isinstance(foto_uji, str):
+        r_foto = klien_admin.get(foto_uji)
+        cek(
+            "foto tersaji lewat server",
+            r_foto.status_code == 200 and r_foto.content[:8] == png_kecil[:8],
+            str(r_foto.status_code),
+        )
+    r, b = panggil(
+        klien_admin,
+        "POST",
+        "/api/admin/upload/foto",
+        files={"file": ("uji.txt", b"bukan gambar", "text/plain")},
+        expect=(422,),
+    )
+    cek("berkas non-gambar ditolak", r.status_code == 422, str(r.status_code))
+
     r, b = panggil(
         klien_admin,
         "POST",
         "/api/admin/produk",
-        json={"nama": "Produk Uji", "kategori": "Papir", "ukuran": "10 lembar", "harga": 5000, "stok": 7, "status": "aktif", "deskripsi": "uji"},
+        json={
+            "nama": "Produk Uji",
+            "kategori": "Papir",
+            "ukuran": "10 lembar",
+            "harga": 5000,
+            "stok": 7,
+            "status": "aktif",
+            "deskripsi": "uji",
+            "foto": foto_uji,
+            "berat_gram": 123,
+        },
     )
     produk_id = b.get("data", {}).get("id")
-    cek("tambah produk", r.status_code == 200 and produk_id is not None, str(b)[:160])
+    cek(
+        "tambah produk + foto + berat",
+        r.status_code == 200
+        and produk_id is not None
+        and b["data"]["foto"] == foto_uji
+        and b["data"]["berat_gram"] == 123,
+        str(b)[:160],
+    )
 
     r, b = panggil(klien_admin, "PATCH", f"/api/admin/produk/{produk_id}", json={"stok": 9, "status": "nonaktif"})
     cek("ubah produk (stok 9, nonaktif)", r.status_code == 200 and b["data"]["stok"] == 9 and b["data"]["is_aktif"] is False, str(b)[:200])
@@ -415,6 +584,11 @@ try:
     r, b = panggil(klien_budi, "GET", "/api/admin/dashboard", expect=(401, 403))
     cek("pembeli ditolak di endpoint admin", r.status_code in (401, 403), str(r.status_code))
 finally:
+    for berkas in berkas_uji:
+        try:
+            berkas.unlink(missing_ok=True)
+        except OSError:
+            pass
     con.rollback()
     con.close()
     app.dependency_overrides.clear()

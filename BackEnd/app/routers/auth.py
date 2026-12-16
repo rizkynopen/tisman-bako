@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
 
 from .. import config
+from ..email import kirim_email_otp
 from ..db import execute, fetch_one, fetch_value, get_db
 from ..errors import ApiError, ok
 from ..mappers import user_json
@@ -27,6 +28,7 @@ logger = logging.getLogger("tisman.auth")
 
 POLA_EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 POLA_HP = re.compile(r"^(\+62|0)8\d{8,11}$")
+POLA_KODE_POS = re.compile(r"^\d{5}$")
 
 
 class LoginIn(BaseModel):
@@ -40,6 +42,8 @@ class RegisterIn(BaseModel):
     no_hp: str = ""
     password: str = ""
     alamat_lengkap: str = ""
+    kota: str = ""
+    kode_pos: str = ""
     setuju_usia_21: bool = False
 
 
@@ -136,10 +140,12 @@ def register(payload: RegisterIn, con=Depends(get_db)):
     no_hp = (payload.no_hp or "").strip()
     password = payload.password or ""
     alamat = (payload.alamat_lengkap or "").strip()
+    kota = (payload.kota or "").strip()
+    kode_pos = (payload.kode_pos or "").strip()
 
     if payload.setuju_usia_21 is not True:
         raise ApiError(422, "Anda harus berusia 21 tahun ke atas untuk mendaftar.")
-    if not nama or not email or not no_hp or not password or not alamat:
+    if not nama or not email or not no_hp or not password or not alamat or not kota or not kode_pos:
         raise ApiError(422, "Data tidak lengkap atau email sudah terdaftar.")
     if not POLA_EMAIL.match(email):
         raise ApiError(422, "Format email tidak valid")
@@ -147,6 +153,8 @@ def register(payload: RegisterIn, con=Depends(get_db)):
         raise ApiError(422, "Password minimal 8 karakter")
     if not POLA_HP.match(no_hp):
         raise ApiError(422, "Nomor HP tidak valid")
+    if not POLA_KODE_POS.match(kode_pos):
+        raise ApiError(422, "Kode pos tidak valid.")
     if fetch_value(con, "SELECT 1 FROM userentity WHERE lower(email) = lower(%s)", (email,)):
         raise ApiError(409, "Data tidak lengkap atau email sudah terdaftar.")
 
@@ -168,9 +176,9 @@ def register(payload: RegisterIn, con=Depends(get_db)):
             INSERT INTO alamatentity
               (userid, labelalamat, alamatlengkap, kotakabupaten, kodepos, isutama,
                namapenerima, nomorhppenerima)
-            VALUES (%s, NULL, %s, NULL, NULL, true, %s, %s)
+            VALUES (%s, NULL, %s, %s, %s, true, %s, %s)
             """,
-            (user_id, alamat, nama, no_hp),
+            (user_id, alamat, kota, kode_pos, nama, no_hp),
         )
         execute(
             con,
@@ -190,7 +198,11 @@ def register(payload: RegisterIn, con=Depends(get_db)):
 @router.post("/otp/request")
 def otp_request(payload: OtpRequestIn, con=Depends(get_db)):
     email = (payload.email or "").strip().lower()
-    user = fetch_one(con, "SELECT userid FROM userentity WHERE lower(email) = lower(%s)", (email,))
+    user = fetch_one(
+        con,
+        "SELECT userid, namalengkap FROM userentity WHERE lower(email) = lower(%s)",
+        (email,),
+    )
     if not user:
         raise ApiError(404, "Email belum terdaftar.")
 
@@ -205,7 +217,14 @@ def otp_request(payload: OtpRequestIn, con=Depends(get_db)):
         "INSERT INTO otpentity (userid, kodeotp) VALUES (%s, %s)",
         (int(user["userid"]), _hash_otp(kode)),
     )
-    logger.info("OTP untuk %s: %s", email, kode)
+    if config.SMTP_AKTIF:
+        try:
+            kirim_email_otp(email, str(user["namalengkap"] or ""), kode)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Gagal mengirim email OTP ke %s", email)
+            raise ApiError(502, "Gagal mengirim email OTP. Coba lagi beberapa saat lagi.") from exc
+    else:
+        logger.info("OTP untuk %s: %s", email, kode)
     return ok(None, message="Kode OTP telah dikirim ke email Anda.")
 
 

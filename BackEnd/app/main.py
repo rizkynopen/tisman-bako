@@ -10,8 +10,10 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from . import config
 from .db import fetch_value, get_db, panaskan_pool
 from .errors import ApiError, ok
 from .routers import admin, akun, auth, public, transaksi
@@ -91,3 +93,7 @@ app.include_router(public.router, prefix="/api")
 app.include_router(akun.router, prefix="/api")
 app.include_router(transaksi.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
+
+# Fallback penyimpanan lokal (mode pengembangan tanpa Supabase Storage).
+config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/api/uploads", StaticFiles(directory=config.UPLOAD_DIR), name="uploads")

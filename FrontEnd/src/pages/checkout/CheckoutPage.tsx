@@ -22,7 +22,7 @@ const PILIHAN_KURIR: { nama: Kurir; estimasi: string }[] = [
 
 export default function CheckoutPage({ langsung = false }: { langsung?: boolean }) {
   const { user } = useAuth();
-  const { item, kosongkan } = useCart();
+  const { item, kosongkan, memuat } = useCart();
   const navigate = useNavigate();
   const { tampilkan } = useToast();
   const [itemLangsung] = useState(() => (langsung ? bacaBeliSekarang() : []));
@@ -43,15 +43,17 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
     daftarAlamat.data?.find((a) => a.id === alamatId) ??
     daftarAlamat.data?.find((a) => a.is_utama) ??
     null;
-  const kodePos = alamatTerpilih?.kode_pos ?? "28111";
+  const kodePos = alamatTerpilih?.kode_pos ?? "";
+  const kota = alamatTerpilih?.kota ?? "";
 
   const barisCheckout: BarisCheckout[] = itemAktif.map((i) => ({
     produk_id: i.produk_id,
     varian_id: i.varian_id ?? null,
     varian_nama: i.varian ?? null,
     qty: i.qty,
+    opsi: (i.opsi ?? []).map((o) => ({ produk_id: o.produk_id, qty: o.qty })),
   }));
-  const kunciRingkasan = `${JSON.stringify(barisCheckout)}|${kurir}|${kodePos}`;
+  const kunciRingkasan = `${JSON.stringify(barisCheckout)}|${kurir}|${kota}|${kodePos}`;
 
   const ringkasan = useAsync(
     () =>
@@ -59,15 +61,22 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
         PILIHAN_KURIR.map((k) =>
           api
             .post<RingkasanCheckout>("/checkout/ringkasan", {
-              items: barisCheckout,
-              kurir: k.nama,
-              kode_pos: kodePos,
+                items: barisCheckout,
+                kurir: k.nama,
+                kota,
+                kode_pos: kodePos,
             })
             .then((hasil) => [k.nama, hasil.data] as const),
         ),
       ).then((pasangan) => Object.fromEntries(pasangan) as Record<Kurir, RingkasanCheckout>),
     [kunciRingkasan],
   );
+
+  if (memuat && !langsung) {
+    return (
+      <div className="container-page py-10 text-[13px] text-muted">Memuat keranjang…</div>
+    );
+  }
 
   /* Setelah pesanan dibuat keranjang memang kosong — jangan sampai penjaga ini
      mengalihkan ke /keranjang sebelum halaman pembayaran terbuka. */
@@ -92,21 +101,24 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
         varian_id: i.varian_id ?? null,
         varian_nama: i.varian ?? null,
         qty: i.qty,
+        opsi: (i.opsi ?? []).map((o) => ({ produk_id: o.produk_id, qty: o.qty })),
       }));
       const { data } = await api.post<{ kode: string; total: number }>("/checkout/pesanan", {
         items: baris,
         kurir,
         alamat_id: alamatTerpilih?.id ?? null,
         alamat,
+        kota,
         kode_pos: kodePos,
         setuju_tnc: setuju,
+        dari_keranjang: !langsung,
       });
       // Tandai selesai dulu, baru kosongkan keranjang, agar penjaga keranjang
       // kosong tidak menyalip navigasi ke halaman pembayaran.
       setPesananDibuat(true);
       navigate(`/bayar/${data.kode}`, { replace: true });
       if (langsung) hapusBeliSekarang();
-      else kosongkan();
+      else void kosongkan();
     } catch (error: unknown) {
       tampilkan(error instanceof Error ? error.message : "Gagal membuat pesanan.", "galat");
     } finally {
@@ -150,13 +162,26 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
                   <p className="mt-0.5 text-[13px] text-muted">{alamat || "Alamat belum diisi."}</p>
                 </div>
                 <Link
-                  to="/profil"
+                  to="/alamat"
                   className="shrink-0 text-[13px] font-medium text-accent hover:text-accent-soft"
                 >
                   Ubah
                 </Link>
               </div>
             </div>
+            {alamatTerpilih &&
+            (!alamatTerpilih.kota.trim() || !alamatTerpilih.kode_pos.trim()) ? (
+              <p
+                role="alert"
+                className="mt-3 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-[12px] text-danger"
+              >
+                Lengkapi kota dan kode pos alamat di{" "}
+                <Link to="/alamat" className="font-semibold underline">
+                  Alamat Saya
+                </Link>{" "}
+                agar ongkos kirim dapat dihitung.
+              </p>
+            ) : null}
 
             <div className="mt-3 flex flex-wrap gap-2">
               <Button variant="outline" ukuran="sm" onClick={() => setDialogTambah(true)}>
@@ -269,6 +294,11 @@ export default function CheckoutPage({ langsung = false }: { langsung?: boolean 
                     {i.varian ? ` · ${i.varian}` : ""}
                   </p>
                   <p className="text-[11px] text-muted">Jumlah: {i.qty}</p>
+                  {(i.opsi ?? []).map((o) => (
+                    <p key={o.produk_id} className="text-[11px] text-muted">
+                      + {o.nama} ×{o.qty}
+                    </p>
+                  ))}
                 </div>
                 <span className="text-[12px] font-semibold text-text">{rupiah(i.harga * i.qty)}</span>
               </div>

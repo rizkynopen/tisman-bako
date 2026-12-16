@@ -72,6 +72,34 @@ def beranda(con=Depends(get_db)):
     return hasil
 
 
+@router.get("/opsi")
+def daftar_opsi(con=Depends(get_db)):
+    """Komponen tambahan opsional (produk kategori Papir/Filter yang aktif)."""
+    rows = fetch_rows(
+        con,
+        """
+        SELECT produkid AS produk_id, namaproduk AS nama, hargasatuan AS harga,
+               stoktersedia AS stok, fotoproduk AS foto, kategori
+        FROM produkentity
+        WHERE isaktif = true AND kategori IN ('Papir', 'Filter')
+        ORDER BY produkid
+        """,
+    )
+    return ok(
+        [
+            {
+                "produk_id": int(r["produk_id"]),
+                "nama": r["nama"],
+                "harga": int(r["harga"]),
+                "stok": int(r["stok"]),
+                "foto": r["foto"],
+                "kategori": r["kategori"],
+            }
+            for r in rows
+        ]
+    )
+
+
 @router.get("/produk")
 def daftar_produk(
     q: str = "",

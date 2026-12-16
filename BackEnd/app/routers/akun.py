@@ -1,16 +1,24 @@
-"""Endpoint profil, alamat, dan keranjang (keranjang API; UI masih lokal)."""
+"""Endpoint profil, alamat, dan keranjang pembeli."""
 
 from __future__ import annotations
 
 import re
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..db import execute, fetch_one, fetch_rows, fetch_value, get_db
 from ..errors import ApiError, ok
-from ..mappers import alamat_json, alamat_utama_teks, angka, user_json
+from ..mappers import (
+    FOTO_KATEGORI,
+    FOTO_PLACEHOLDER,
+    alamat_json,
+    alamat_utama_teks,
+    angka,
+    user_json,
+)
 from ..security import current_pembeli, current_user
+from .transaksi import BarisIn, _siapkan_baris
 
 router = APIRouter(tags=["akun"])
 
@@ -43,6 +51,10 @@ class AlamatPatchIn(BaseModel):
     label: str | None = None
     jadikan_utama: bool | None = None
     is_utama: bool | None = None
+
+
+class UbahQtyIn(BaseModel):
+    qty: int = Field(ge=1)
 
 
 ALAMAT_SELECT = """
@@ -239,35 +251,87 @@ def hapus_alamat(
     return ok(None, message="Alamat dihapus.")
 
 
-@router.get("/keranjang")
-def ambil_keranjang(user: dict = Depends(current_pembeli), con=Depends(get_db)):
+def _keranjang_id(con, user_id: int, buat: bool = False) -> int | None:
     keranjang = fetch_one(
         con,
         "SELECT keranjangid FROM keranjangentity WHERE useridorsessionid = %s",
-        (int(user["id"]),),
+        (user_id,),
     )
-    if not keranjang:
-        return ok({"item": [], "subtotal": 0, "total_item": 0})
+    if not keranjang and buat:
+        execute(
+            con,
+            """
+            INSERT INTO keranjangentity (useridorsessionid) VALUES (%s)
+            ON CONFLICT (useridorsessionid) DO NOTHING
+            """,
+            (user_id,),
+        )
+        keranjang = fetch_one(
+            con,
+            "SELECT keranjangid FROM keranjangentity WHERE useridorsessionid = %s",
+            (user_id,),
+        )
+    return int(keranjang["keranjangid"]) if keranjang else None
+
+
+def _muat_keranjang(con, user_id: int) -> dict:
+    keranjang_id = _keranjang_id(con, user_id)
+    kosong = {"item": [], "subtotal": 0, "total_item": 0}
+    if not keranjang_id:
+        return kosong
     baris = fetch_rows(
         con,
         """
         SELECT i.itemkeranjangid AS id, i.produkid AS produk_id, p.namaproduk AS nama,
-               i.jumlah, p.fotoproduk AS foto, v.berat, v.rasa, v.harga AS harga_varian,
-               p.hargasatuan AS harga_produk, v.stok AS stok_varian, p.stoktersedia AS stok_produk
+               p.kategori, p.ukuran, i.varianid AS varian_id, i.jumlah,
+               p.fotoproduk AS foto, v.berat, v.rasa, v.harga AS harga_varian,
+               p.hargasatuan AS harga_produk, v.stok AS stok_varian,
+               p.stoktersedia AS stok_produk
         FROM itemkeranjangentity i
         JOIN produkentity p ON p.produkid = i.produkid
         LEFT JOIN produkvarianentity v ON v.varianid = i.varianid
         WHERE i.keranjangid = %s
         ORDER BY i.itemkeranjangid
         """,
-        (int(keranjang["keranjangid"]),),
+        (keranjang_id,),
     )
+    if not baris:
+        return kosong
+
+    opsi_rows = fetch_rows(
+        con,
+        """
+        SELECT o.opsikeranjangid AS id, o.itemkeranjangid, o.produkid AS produk_id,
+               o.jumlah, op.namaproduk AS nama, op.hargasatuan AS harga,
+               op.fotoproduk AS foto, op.kategori
+        FROM opsikeranjangentity o
+        JOIN itemkeranjangentity i ON i.itemkeranjangid = o.itemkeranjangid
+        JOIN produkentity op ON op.produkid = o.produkid
+        WHERE i.keranjangid = %s
+        ORDER BY o.opsikeranjangid
+        """,
+        (keranjang_id,),
+    )
+    opsi_per: dict[int, list[dict]] = {}
+    for o in opsi_rows:
+        opsi_per.setdefault(int(o["itemkeranjangid"]), []).append(
+            {
+                "id": int(o["id"]),
+                "produk_id": int(o["produk_id"]),
+                "nama": o["nama"],
+                "harga": angka(o["harga"]),
+                "qty": int(o["jumlah"]),
+                "foto": o["foto"] or FOTO_KATEGORI.get(o["kategori"], FOTO_PLACEHOLDER),
+            }
+        )
+
     item = []
     subtotal = 0
     for r in baris:
         harga = angka(r["harga_varian"] if r["harga_varian"] is not None else r["harga_produk"])
         qty = int(r["jumlah"])
-        subtotal += harga * qty
+        opsi = opsi_per.get(int(r["id"]), [])
+        subtotal += harga * qty + sum(o["harga"] * o["qty"] for o in opsi)
         varian = None
         if r["berat"] or r["rasa"]:
             varian = " · ".join(x for x in (r["berat"], r["rasa"]) if x)
@@ -275,11 +339,159 @@ def ambil_keranjang(user: dict = Depends(current_pembeli), con=Depends(get_db)):
             {
                 "id": int(r["id"]),
                 "produk_id": int(r["produk_id"]),
+                "varian_id": int(r["varian_id"]) if r["varian_id"] is not None else None,
                 "nama": r["nama"],
+                "ukuran": r["ukuran"] or "",
                 "varian": varian,
                 "harga": harga,
                 "qty": qty,
-                "foto": r["foto"] or "/img/kategori/tembakau.svg",
+                "stok": int(r["stok_varian"] if r["stok_varian"] is not None else r["stok_produk"]),
+                "foto": r["foto"] or FOTO_KATEGORI.get(r["kategori"], FOTO_PLACEHOLDER),
+                "opsi": opsi,
             }
         )
-    return ok({"item": item, "subtotal": angka(subtotal), "total_item": sum(i["qty"] for i in item)})
+    return {"item": item, "subtotal": angka(subtotal), "total_item": sum(i["qty"] for i in item)}
+
+
+@router.get("/keranjang")
+def ambil_keranjang(user: dict = Depends(current_pembeli), con=Depends(get_db)):
+    return ok(_muat_keranjang(con, int(user["id"])))
+
+
+@router.post("/keranjang/item")
+def tambah_item_keranjang(
+    payload: BarisIn, user: dict = Depends(current_pembeli), con=Depends(get_db)
+):
+    user_id = int(user["id"])
+    if len({o.produk_id for o in payload.opsi}) != len(payload.opsi):
+        raise ApiError(422, "Komponen tambahan tidak valid.")
+    info = _siapkan_baris(con, payload, periksa_stok=True)
+    if any(int(o["produk_id"]) == int(info["produk_id"]) for o in info["opsi"]):
+        raise ApiError(422, "Komponen tambahan tidak valid.")
+    keranjang_id = _keranjang_id(con, user_id, buat=True)
+
+    lama = fetch_one(
+        con,
+        """
+        SELECT itemkeranjangid AS id, jumlah
+        FROM itemkeranjangentity
+        WHERE keranjangid = %s AND produkid = %s
+          AND COALESCE(varianberat, '') = COALESCE(%s, '')
+          AND COALESCE(varianrasa, '') = COALESCE(%s, '')
+        """,
+        (
+            keranjang_id,
+            info["produk_id"],
+            info["varian_berat"],
+            info["varian_rasa"],
+        ),
+    )
+    if lama:
+        item_id = int(lama["id"])
+        jumlah_baru = min(int(lama["jumlah"]) + int(info["qty"]), int(info["stok"]))
+        execute(
+            con,
+            """
+            UPDATE itemkeranjangentity
+            SET jumlah = %s, varianid = COALESCE(%s, varianid)
+            WHERE itemkeranjangid = %s
+            """,
+            (jumlah_baru, info["varian_id"], item_id),
+        )
+    else:
+        cur = execute(
+            con,
+            """
+            INSERT INTO itemkeranjangentity
+              (keranjangid, produkid, jumlah, varianberat, varianrasa, varianid)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING itemkeranjangid
+            """,
+            (
+                keranjang_id,
+                info["produk_id"],
+                info["qty"],
+                info["varian_berat"],
+                info["varian_rasa"],
+                info["varian_id"],
+            ),
+        )
+        item_id = int(cur.fetchone()[0])
+
+    if payload.opsi:
+        execute(
+            con,
+            "DELETE FROM opsikeranjangentity WHERE itemkeranjangid = %s",
+            (item_id,),
+        )
+        for o in info["opsi"]:
+            execute(
+                con,
+                """
+                INSERT INTO opsikeranjangentity (itemkeranjangid, produkid, jumlah)
+                VALUES (%s, %s, %s)
+                """,
+                (item_id, o["produk_id"], o["qty"]),
+            )
+    return ok(_muat_keranjang(con, user_id))
+
+
+@router.patch("/keranjang/item/{item_id}")
+def ubah_qty_keranjang(
+    item_id: int, payload: UbahQtyIn, user: dict = Depends(current_pembeli), con=Depends(get_db)
+):
+    row = fetch_one(
+        con,
+        """
+        SELECT i.itemkeranjangid, i.varianid, p.namaproduk, p.stoktersedia,
+               v.stok AS stok_varian
+        FROM itemkeranjangentity i
+        JOIN keranjangentity k ON k.keranjangid = i.keranjangid
+        JOIN produkentity p ON p.produkid = i.produkid
+        LEFT JOIN produkvarianentity v ON v.varianid = i.varianid
+        WHERE i.itemkeranjangid = %s AND k.useridorsessionid = %s
+        """,
+        (item_id, int(user["id"])),
+    )
+    if not row:
+        raise ApiError(404, "Item keranjang tidak ditemukan.")
+    stok = int(row["stok_varian"] if row["stok_varian"] is not None else row["stoktersedia"])
+    if int(payload.qty) > stok:
+        raise ApiError(409, f"Stok {row['namaproduk']} tidak mencukupi (tersisa {stok}).")
+    execute(
+        con,
+        "UPDATE itemkeranjangentity SET jumlah = %s WHERE itemkeranjangid = %s",
+        (int(payload.qty), item_id),
+    )
+    return ok(_muat_keranjang(con, int(user["id"])))
+
+
+@router.delete("/keranjang/item/{item_id}")
+def hapus_item_keranjang(
+    item_id: int, user: dict = Depends(current_pembeli), con=Depends(get_db)
+):
+    cur = execute(
+        con,
+        """
+        DELETE FROM itemkeranjangentity i
+        USING keranjangentity k
+        WHERE i.keranjangid = k.keranjangid
+          AND i.itemkeranjangid = %s AND k.useridorsessionid = %s
+        """,
+        (item_id, int(user["id"])),
+    )
+    if cur.rowcount == 0:
+        raise ApiError(404, "Item keranjang tidak ditemukan.")
+    return ok(_muat_keranjang(con, int(user["id"])))
+
+
+@router.delete("/keranjang")
+def kosongkan_keranjang(user: dict = Depends(current_pembeli), con=Depends(get_db)):
+    keranjang_id = _keranjang_id(con, int(user["id"]))
+    if keranjang_id:
+        execute(
+            con,
+            "DELETE FROM itemkeranjangentity WHERE keranjangid = %s",
+            (keranjang_id,),
+        )
+    return ok(_muat_keranjang(con, int(user["id"])))

@@ -73,7 +73,7 @@ terhubung.
 - Auth: masuk, daftar (validasi 21+), lupa password 3 langkah dengan OTP 6 kotak + hitung mundur 3 menit + kirim ulang
 - Keranjang: kosong & isi, stepper, Hapus, panel Ringkasan
 - Checkout: 4 tahap, alamat + badge utama, kurir J&T/JNE, QRIS, T&C, ringkasan
-- QRIS: nominal, hitung mundur 15 menit, tombol "Saya sudah membayar"
+- QRIS: gambar QR dari Midtrans (bila dikonfigurasi), nominal, hitung mundur 15 menit, tombol "Saya sudah membayar"
 - Pesanan: riwayat + filter status, detail dengan timeline pengiriman, modal konfirmasi terima
 - Akun: profil, alamat (tambah/ubah/hapus lewat modal)
 
@@ -83,7 +83,7 @@ terhubung.
 - Inventaris: tabel produk + filter, aksi Detail/Edit/Restock/Hapus, modal tambah/edit produk (validasi foto 2 MB), modal barang masuk, histori barang masuk
 - Paket/Bundling: tabel paket (harga normal, harga paket, hemat, stok, beranda), modal buat/edit paket dengan pemilih isi
 - Barang Keluar Non-Penjualan: KPI, filter tanggal & produk, tabel, modal pencatatan
-- Laporan: 5 tab (mutasi, barang masuk, penjualan, barang keluar, omset bulanan) dengan filter dan ekspor Excel (`.xlsx`)
+- Laporan: 4 tab (mutasi, barang masuk, penjualan, barang keluar) dengan filter dan ekspor Excel (`.xlsx`)
 - Profil Administrator: nama tampilan + aktivitas terakhir
 
 ## Rute
@@ -102,7 +102,7 @@ terhubung.
 
 - Guest diarahkan ke login saat berbelanja; admin ditolak (R22)
 - Qty ditahan di stok (R14/D8); produk habis tidak bisa ditambah (R13)
-- Checkout wajib centang T&C (R15); ongkir zona A/B (D9)
+- Checkout wajib centang T&C (R15); ongkir via RajaOngkir (fallback tabel zona A/B D9)
 - Status pesanan hanya maju; `/terima` menolak bila belum dikirim (R10/R11)
 - Hapus alamat utama tunggal ditolak (R12)
 - Barang masuk qty ≤ 0 / pemasok kosong ditolak; barang keluar > stok atau alasan kosong ditolak (R17/R18)
@@ -149,7 +149,7 @@ src/
 | Ilustrasi kategori | `public/img/kategori/*.svg` | SVG 200×200 |
 | Foto produk | `public/img/produk/<slug>.webp` | 600×600, ≤ 120 KB |
 
-`ProductImage` otomatis memakai ilustrasi kategori bila berkas produk tidak ditemukan. Path dari backend (`/uploads/...`) otomatis diberi prefiks `VITE_API_URL`.
+`ProductImage` otomatis memakai ilustrasi kategori bila berkas produk tidak ditemukan. Foto hasil upload tersimpan di Supabase Storage (URL absolut) atau `/api/uploads/...` saat mode pengembangan.
 
 > Data produk, paket, varian, dan akun awal dikelola lewat `Database/seed-data.sql`.
 

@@ -5,35 +5,17 @@ import { useToast } from "@/components/ui/Toast";
 import { useAsync } from "@/hooks/useAsync";
 import { api, unduhBerkas } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { rupiah, tanggalPendek } from "@/lib/format";
-import { KATEGORI, type LaporanMutasi, type LaporanOmset } from "@/types/models";
+import { tanggalPendek } from "@/lib/format";
+import { KATEGORI, type LaporanMutasi } from "@/types/models";
 
 const TAB = [
   { kunci: "mutasi", label: "Rekapitulasi Mutasi Stok Gabungan" },
   { kunci: "masuk", label: "Barang Masuk (Restock)" },
   { kunci: "penjualan", label: "Penjualan Produk" },
   { kunci: "keluar", label: "Barang Keluar Non-Penjualan" },
-  { kunci: "omset", label: "Omset Bulanan" },
 ] as const;
 
 type KunciTab = (typeof TAB)[number]["kunci"];
-
-const NAMA_BULAN = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" });
-
-function labelBulan(iso: string): string {
-  return NAMA_BULAN.format(new Date(`${iso}-01T00:00:00+07:00`));
-}
-
-function labelSingkat(iso: string): string {
-  return new Intl.DateTimeFormat("id-ID", { month: "short", year: "2-digit" }).format(
-    new Date(`${iso}-01T00:00:00+07:00`),
-  );
-}
-
-function ringkasNilai(nilai: number): string {
-  if (nilai >= 1_000_000) return `${(nilai / 1_000_000).toFixed(1).replace(".", ",")} jt`;
-  return `${Math.round(nilai / 1000)} rb`;
-}
 
 const sekarang = new Date();
 const bulanIni = `${sekarang.getFullYear()}-${String(sekarang.getMonth() + 1).padStart(2, "0")}`;
@@ -50,12 +32,8 @@ export default function LaporanPage() {
   const [kategori, setKategori] = useState("");
   const [mengunduh, setMengunduh] = useState(false);
 
-  const { data, loading, error, reload } = useAsync<{ mutasi: LaporanMutasi } | { omset: LaporanOmset }>(
+  const { data, loading, error, reload } = useAsync<{ mutasi: LaporanMutasi }>(
     async () => {
-      if (tab === "omset") {
-        const hasil = await api.get<LaporanOmset>("/admin/laporan/omset");
-        return { omset: hasil.data };
-      }
       const kueri = new URLSearchParams({ jenis: tab, dari, sampai });
       if (kategori) kueri.set("kategori", kategori);
       const hasil = await api.get<LaporanMutasi>(`/admin/laporan?${kueri.toString()}`);
@@ -182,7 +160,7 @@ export default function LaporanPage() {
       {loading ? <PageSkeleton jumlah={4} /> : null}
       {!loading && error ? <ErrorState pesan={error} onRetry={reload} /> : null}
 
-      {!loading && !error && data && "mutasi" in data ? (
+      {!loading && !error && data ? (
         <>
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="rounded-2xl border border-border bg-surface p-5">
@@ -258,93 +236,6 @@ export default function LaporanPage() {
               </tbody>
             </table>
           </div>
-        </>
-      ) : null}
-
-      {!loading && !error && data && "omset" in data ? (
-        <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div className="rounded-2xl border border-border bg-surface px-5 py-4">
-              <p className="text-[12px] text-muted">Omset periode</p>
-              <p className="mt-2 font-display text-[22px] font-extrabold leading-none text-text">
-                {rupiah(data.omset.total)}
-              </p>
-              <p className="mt-1 text-[11px] text-muted">{data.omset.bulan.length} bulan</p>
-            </div>
-            <div className="rounded-2xl border border-border bg-surface px-5 py-4">
-              <p className="text-[12px] text-muted">Rata-rata per bulan</p>
-              <p className="mt-2 font-display text-[22px] font-extrabold leading-none text-text">
-                {rupiah(data.omset.rata_rata)}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-border bg-surface px-5 py-4">
-              <p className="text-[12px] text-muted">Bulan tertinggi</p>
-              <p className="mt-2 font-display text-[22px] font-extrabold leading-none text-text">
-                {rupiah(data.omset.tertinggi.nilai)}
-              </p>
-              <p className="mt-1 text-[11px] text-muted">{labelBulan(data.omset.tertinggi.bulan)}</p>
-            </div>
-            <div className="rounded-2xl border border-border bg-surface px-5 py-4">
-              <p className="text-[12px] text-muted">Omset bulan terakhir</p>
-              <p className="mt-2 font-display text-[22px] font-extrabold leading-none text-text">
-                {rupiah(data.omset.terakhir.nilai)}
-              </p>
-              <p className="mt-1 text-[11px] text-muted">{labelBulan(data.omset.terakhir.bulan)}</p>
-            </div>
-          </div>
-
-          <section className="rounded-2xl border border-border bg-surface p-5">
-            <div className="flex items-center gap-2">
-              <h2 className="font-display text-[15px] font-bold">Omset per bulan</h2>
-            </div>
-            <div className="mt-6 flex h-[200px] items-end gap-5">
-              {data.omset.bulan.map((titik) => (
-                <div key={titik.bulan} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-                  <span className="text-[11px] text-muted">{ringkasNilai(titik.omset)}</span>
-                  <div
-                    className="w-full rounded-t-md bg-accent/85"
-                    style={{
-                      height: `${(titik.omset / Math.max(1, ...data.omset.bulan.map((b) => b.omset))) * 78}%`,
-                    }}
-                    aria-hidden="true"
-                  />
-                  <span className="text-[11px] text-muted">{labelSingkat(titik.bulan)}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-            <table className="w-full min-w-[860px] border-collapse text-left">
-              <thead>
-                <tr className="border-b border-border-soft text-[10px] uppercase tracking-[0.14em] text-muted">
-                  <th className="px-4 py-3 font-semibold">Bulan</th>
-                  <th className="px-4 py-3 font-semibold">Baris Penjualan</th>
-                  <th className="px-4 py-3 font-semibold">Unit Terjual</th>
-                  <th className="px-4 py-3 font-semibold">Omset</th>
-                  <th className="px-4 py-3 font-semibold">Perubahan vs Bulan Lalu</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.omset.bulan.map((baris) => (
-                  <tr key={baris.bulan} className="border-b border-border-soft last:border-b-0">
-                    <td className="px-4 py-3 text-[12px] text-text">{labelBulan(baris.bulan)}</td>
-                    <td className="px-4 py-3 text-[12px] tabular-nums text-text">{baris.baris_penjualan}</td>
-                    <td className="px-4 py-3 text-[12px] tabular-nums text-text">{baris.unit_terjual}</td>
-                    <td className="px-4 py-3 text-[12px] font-semibold text-text">{rupiah(baris.omset)}</td>
-                    <td className="px-4 py-3 text-[12px] text-text">
-                      {baris.perubahan === null ? "-" : `${baris.perubahan > 0 ? "+" : ""}${baris.perubahan}%`}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <p className="text-[11px] leading-relaxed text-muted">
-            Omset dihitung dari penjualan produk (jumlah × harga satuan) dan tidak termasuk ongkos kirim.
-            Data dihitung dari pembayaran berstatus Berhasil.
-          </p>
         </>
       ) : null}
 
