@@ -220,7 +220,7 @@ def otp_request(payload: OtpRequestIn, con=Depends(get_db)):
         "INSERT INTO otpentity (userid, kodeotp) VALUES (%s, %s)",
         (int(user["userid"]), _hash_otp(kode)),
     )
-    if config.SMTP_AKTIF:
+    if config.EMAIL_AKTIF:
         try:
             kirim_email_otp(email, str(user["namalengkap"] or ""), kode)
         except Exception as exc:  # noqa: BLE001

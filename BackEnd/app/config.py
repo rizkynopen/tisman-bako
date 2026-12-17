@@ -47,6 +47,12 @@ SMTP_FROM_NAME = os.getenv("SMTP_FROM_NAME", "Tisman Bako").strip()
 SMTP_USE_SSL = os.getenv("SMTP_USE_SSL", "0").strip().lower() in ("1", "true", "yes")
 SMTP_AKTIF = bool(SMTP_HOST and SMTP_FROM_EMAIL)
 
+# Brevo Email API (HTTPS). Railway Free/Trial/Hobby memblokir SMTP keluar;
+# API HTTPS tetap bisa dipakai di semua paket.
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+BREVO_API_URL = os.getenv("BREVO_API_URL", "https://api.brevo.com/v3/smtp/email").rstrip("/")
+EMAIL_AKTIF = bool(BREVO_API_KEY or SMTP_AKTIF)
+
 # RajaOngkir (Komerce) Shipping Cost API. Starter gratis 100 hit/hari.
 # API ini selalu live (tidak punya sandbox); bila key kosong, ongkir memakai
 # tabel zona D9 sebagai fallback.

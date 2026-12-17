@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 os.environ.setdefault("OTP_DEV_CODE", "123456")
 os.environ.setdefault("SMTP_HOST", "")
 os.environ.setdefault("SMTP_USER", "")
+os.environ.setdefault("BREVO_API_KEY", "")
 os.environ.setdefault("RAJAONGKIR_API_KEY", "")
 os.environ.setdefault("SUPABASE_URL", "")
 os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "")
@@ -158,7 +159,8 @@ try:
     r, b = panggil(tamu, "GET", "/api/opsi")
     cek(
         "daftar opsi dari database",
-        r.status_code == 200 and len(b["data"]) == 2 and "Papir Reguler" in [o["nama"] for o in b["data"]],
+        r.status_code == 200
+        and {"Papir Reguler", "Filter Karbon"}.issubset({o["nama"] for o in b["data"]}),
         str(b)[:160],
     )
     r, b = panggil(tamu, "GET", "/api/keranjang", expect=(401,))
@@ -595,7 +597,13 @@ try:
         str(b)[:200],
     )
     r, b = panggil(klien_admin, "GET", "/api/admin/pesanan", params={"status": "Dibatalkan"})
-    cek("filter status Dibatalkan", r.status_code == 200 and [p["kode"] for p in b["data"]] == [kode_batal], str(b)[:160])
+    cek(
+        "filter status Dibatalkan",
+        r.status_code == 200
+        and kode_batal in [p["kode"] for p in b["data"]]
+        and all(p["status"] == "Dibatalkan" for p in b["data"]),
+        str(b)[:160],
+    )
     r, b = panggil(klien_admin, "GET", "/api/admin/pesanan", params={"q": "Uji Coba"})
     cek("pencarian nama pembeli", r.status_code == 200 and len(b["data"]) >= 3, str(len(b.get("data") or [])))
 

@@ -46,13 +46,14 @@ npm run dev
 | `DB_SSL_VERIFY` | tidak | `0` | `1` = verifikasi TLS (produksi). `0` hanya dev (jaringan di mesin ini memakai intercepting proxy sehingga verifikasi sertifikat gagal) |
 | `SESSION_COOKIE` | tidak | `tisman_session` | nama cookie sesi |
 | `COOKIE_SECURE` | tidak | `0` | `1` bila memakai HTTPS |
-| `OTP_DEV_CODE` | tidak | (kosong) | paksa kode OTP untuk pengujian; kosong = kode acak 6 digit yang dikirim lewat SMTP (atau dicetak ke log bila SMTP belum diisi) |
+| `OTP_DEV_CODE` | tidak | (kosong) | paksa kode OTP untuk pengujian; kosong = kode acak 6 digit yang dikirim lewat Brevo/SMTP (atau dicetak ke log bila email belum diisi) |
 | `SECRET_KEY` | tidak | dev secret | tanda tangan token reset password |
 | `DB_POOL_SIZE` | tidak | `5` | jumlah maksimum koneksi database yang di-pool |
 | `DB_IDLE_CHECK_SECONDS` | tidak | `45` | koneksi idle lebih lama dari ini dicek dulu sebelum dipakai ulang |
 | `PUBLIC_CACHE_TTL` | tidak | `60` | umur cache endpoint publik (detik); `0` = nonaktif |
 | `HTTP_SSL_VERIFY` | tidak | `0` (dev) / `1` (production) | verifikasi TLS untuk panggilan HTTP keluar (RajaOngkir/Midtrans/Storage) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`, `SMTP_USE_SSL` | tidak | — | pengiriman email OTP (Gmail App Password/Brevo). Kosong = OTP dicetak ke log |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`, `SMTP_USE_SSL` | tidak | — | pengiriman email OTP via SMTP (dipakai untuk lokal; Railway Free/Trial/Hobby memblokir SMTP keluar) |
+| `BREVO_API_KEY` | wajib di Railway Free | (kosong) | API key Brevo untuk mengirim OTP lewat HTTPS API; verifikasi `SMTP_FROM_EMAIL` sebagai sender di Brevo |
 | `RAJAONGKIR_API_KEY` | tidak | (kosong) | API key Shipping Cost RajaOngkir; kosong = fallback tabel zona |
 | `RAJAONGKIR_ORIGIN_ID`, `RAJAONGKIR_ORIGIN_CITY`, `RAJAONGKIR_ORIGIN_POS` | tidak | `Pekanbaru` / `28261` | lokasi asal toko untuk cek ongkir |
 | `MIDTRANS_SERVER_KEY`, `MIDTRANS_SIGNATURE_SECRET_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_IS_PRODUCTION` | tidak | (kosong) / `0` | QRIS Midtrans; Signature Secret Key untuk verifikasi webhook; kosong = konfirmasi manual mode pengembangan |
@@ -100,8 +101,9 @@ tembakau. Seed tidak membuat alamat/pesanan/mutasi.
   kode pos fiktif atau tidak cocok dengan kotanya ditolak di registrasi, simpan
   alamat, dan checkout. Frontend hanya memberi pilihan dari hasil pencarian
   `/api/wilayah` (tanpa memakai kuota RajaOngkir).
-- OTP 3 menit sekali pakai, disimpan sebagai hash; dikirim lewat SMTP (Gmail/
-  Brevo). Tanpa konfigurasi SMTP, kode acak dicetak ke log server (dapat
+- OTP 3 menit sekali pakai, disimpan sebagai hash; dikirim lewat Brevo HTTPS
+  API (produksi/Railway) atau SMTP Gmail (lokal/Railway Pro). Tanpa konfigurasi
+  email, kode acak dicetak ke log server (dapat
   dipatok lewat `OTP_DEV_CODE` untuk pengujian); reset password menolak
   password yang pernah dipakai dan mengakhiri sesi lama.
 - Keranjang tersimpan di database: tambah/ubah jumlah/hapus (item + komponen
@@ -171,14 +173,10 @@ Uji memakai satu transaksi yang di-rollback sehingga data awal tidak berubah
 
 ## Belum diimplementasikan / batasan
 
-- Kunci layanan eksternal (`MIDTRANS_SERVER_KEY`, `RAJAONGKIR_API_KEY`,
-  `SUPABASE_SERVICE_ROLE_KEY`, `SECRET_KEY` produksi) belum diisi di repositori;
-  isi di `.env` lokal/Railway. Tanpa kunci tersebut backend memakai mode
-  pengembangan (QRIS manual, ongkir zona, foto lokal).
-- Deployment Vercel/Railway belum dilakukan (ditunda atas permintaan pengguna).
-  Untuk produksi: `APP_ENV=production`, `DB_SSL_VERIFY=1`, `COOKIE_SECURE=1`,
-  `HTTP_SSL_VERIFY=1`, webhook Midtrans diarahkan ke URL Railway, dan SMTP
-  dikonfigurasi di environment Railway.
+- Kunci layanan eksternal diisi di environment lokal/Railway, bukan di repo.
+- Deployment produksi: Vercel (frontend) + Railway (backend) + Supabase.
+  Railway Free/Trial/Hobby memblokir SMTP keluar; OTP production memakai
+  Brevo HTTPS API (`BREVO_API_KEY`). Webhook Midtrans diarahkan ke URL Railway.
 - Laporan hanya diekspor `.xlsx` sesuai keputusan D6; tombol PDF simulasi sudah
   dihapus. Job pembatalan/selesai otomatis masih dipicu saat endpoint dibuka,
   belum memakai scheduler berkala.
