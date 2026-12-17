@@ -333,6 +333,20 @@ try:
             klien_budi,
             "POST",
             "/api/pembayaran/midtrans/notifikasi",
+            json={
+                "order_id": "TRX-UJI-TIDAK-ADA",
+                "status_code": "200",
+                "gross_amount": "1.00",
+                "transaction_status": "settlement",
+                "payment_type": "qris",
+            },
+            expect=(200,),
+        )
+        cek("notifikasi order tidak dikenal di-ACK", r.status_code == 200, str(r.status_code))
+        r, b = panggil(
+            klien_budi,
+            "POST",
+            "/api/pembayaran/midtrans/notifikasi",
             json=payload_midtrans,
         )
         cek("webhook Midtrans menandai lunas", r.status_code == 200, str(b)[:120])

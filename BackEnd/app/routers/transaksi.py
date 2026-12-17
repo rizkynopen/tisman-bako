@@ -880,8 +880,8 @@ async def midtrans_notifikasi(request: Request, con=Depends(get_db)):
         payload = await request.json()
     except Exception as exc:  # noqa: BLE001
         raise ApiError(400, "Payload notifikasi tidak valid.") from exc
-    if not isinstance(payload, dict) or not midtrans.verifikasi_notifikasi(payload):
-        raise ApiError(403, "Signature notifikasi tidak valid.")
+    if not isinstance(payload, dict):
+        raise ApiError(400, "Payload notifikasi tidak valid.")
 
     kode = str(payload.get("order_id") or "")
     row = fetch_one(
@@ -898,7 +898,13 @@ async def midtrans_notifikasi(request: Request, con=Depends(get_db)):
         (kode,),
     )
     if not row:
-        raise ApiError(404, "Pesanan tidak ditemukan.")
+        # Tombol "Test notification URL" Midtrans mengirim notifikasi contoh
+        # yang order_id-nya tidak ada di database. ACK 200 tanpa mengubah data
+        # agar tes konektivitas lulus; order nyata tetap wajib signature valid.
+        logger.info("Notifikasi Midtrans untuk order tidak dikenal: %s", kode)
+        return ok(None, message="Notifikasi diterima.")
+    if not midtrans.verifikasi_notifikasi(payload):
+        raise ApiError(403, "Signature notifikasi tidak valid.")
     try:
         if Decimal(str(payload.get("gross_amount"))) != Decimal(str(row["nominal"])):
             raise ApiError(400, "Nominal notifikasi tidak sesuai.")
